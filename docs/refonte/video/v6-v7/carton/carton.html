@@ -1,0 +1,61 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:'Space Grotesk';src:url('../promo/lib/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');font-weight:300 700;font-display:block}
+@font-face{font-family:'Inter';src:url('../promo/lib/fonts/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:block}
+html,body{margin:0;overflow:hidden;background:#0A0C0B}
+#from{position:absolute;left:0;top:0;opacity:0}
+#bird{position:absolute;left:0;top:0;width:240px;height:82px;transform-origin:120px 30px;overflow:visible}
+#wm{position:absolute;left:0;right:0;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;line-height:1;letter-spacing:.04em;text-indent:.04em;color:#E8EFEA;opacity:0}
+#wm b{color:#4ADE80;font-weight:700}
+#bl{position:absolute;left:0;right:0;text-align:center;font-family:'Inter',sans-serif;font-weight:500;line-height:1;color:#D3DCD6;opacity:0}
+#cta{position:absolute;left:50%;font-family:'Inter',sans-serif;font-weight:500;line-height:1;color:#E8EFEA;white-space:nowrap;opacity:0;border:2px solid #4ADE80;border-radius:999px;box-sizing:border-box}
+#cta b{color:#4ADE80;font-weight:600}
+</style></head><body>
+<img id="from">
+<svg id="bird" viewBox="0 0 240 82" overflow="visible"><path id="w" fill="#4ADE80"/></svg>
+<div id="wm">LA<b>BUSE</b></div>
+<div id="bl">Le trésor est sous vos pieds.</div>
+<div id="cta">Démo gratuite sur <b>labuse.immo</b></div>
+<script>
+// Carton de fin commun des vidéos LABUSE : la buse arrive, se pose, « LABUSE », « Le trésor est sous vos pieds. »,
+// puis « Démo gratuite sur labuse.immo ». 3 s. Même oiseau (ailes qui se plient) que les signatures des vidéos 1 à 4.
+const W = +(window.W || 1920), H = +(window.H || 1080), V = H > W;          // V : format vertical
+document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// Repères (px) : 1920×1080 = repères communes de la marque (oiseau 560 px vers y 400, LABUSE 170 px ligne de base 640,
+// phrase 50 px vers 730) ; 1080×1920 = même composition, plus grande, pour la lecture au téléphone.
+const L = V ? { cy: 700, larg: 640, wm: 196, wmBase: 990, bl: 58, blY: 1062, cta: 52, ctaY: 1205 }
+            : { cy: 392, larg: 560, wm: 170, wmBase: 640, bl: 50, blY: 692, cta: 40, ctaY: 812 };
+const wm = document.getElementById('wm'), bl = document.getElementById('bl'), cta = document.getElementById('cta');
+wm.style.fontSize = L.wm + 'px'; wm.style.top = (L.wmBase - L.wm * .74) + 'px';
+bl.style.fontSize = L.bl + 'px'; bl.style.top = L.blY + 'px';
+cta.style.fontSize = L.cta + 'px'; cta.style.top = L.ctaY + 'px'; cta.style.padding = (L.cta * .55) + 'px ' + (L.cta * 1.05) + 'px';
+const PTS = [[2,15],[58,10],[100,18],[120,27],[140,18],[182,10],[238,15],[202,29],[162,40],[135,46],[127,49],[122,53],[120,60],[118,53],[113,49],[105,46],[78,40],[38,29],[2,15]];
+const AXE = 120, PIVOT = 30, DEMI = 118, COURBE = 1.6;
+const plie = deg => {
+  const P = PTS.map(([x, y]) => { const u = (x - AXE) / DEMI, phi = deg * Math.PI / 180 * Math.pow(Math.abs(u), COURBE) * (u < 0 ? -1 : 1);
+    const dx = x - AXE, dy = y - PIVOT, c = Math.cos(phi), s = Math.sin(phi); return [AXE + dx * c - dy * s, PIVOT + dx * s + dy * c]; });
+  const f = i => P[i][0].toFixed(2) + ' ' + P[i][1].toFixed(2);
+  return `M${f(0)} C${f(1)} ${f(2)} ${f(3)} C${f(4)} ${f(5)} ${f(6)} C${f(7)} ${f(8)} ${f(9)} C${f(10)} ${f(11)} ${f(12)} C${f(13)} ${f(14)} ${f(15)} C${f(16)} ${f(17)} ${f(18)} Z`;
+};
+const fr = document.getElementById('from');
+if (window.FROM) { fr.src = window.FROM; fr.style.width = W + 'px'; fr.style.height = H + 'px'; fr.style.opacity = 1; }
+window.DUR = 3.0;
+// 0 → 0,30 s : la dernière image du film s'éteint · 0,04 → 0,90 s : vol d'arrivée · 0,90 → 1,15 s : il se pose
+// 0,80 → 1,10 s : LABUSE · 1,00 → 1,30 s : la phrase · 1,42 → 1,72 s : « Démo gratuite sur labuse.immo » · tenue jusqu'à 3 s
+window.render = t => {
+  const FL = 0.86, t1 = t - 0.04;
+  let cx, cy, w, amp, f;
+  if (t1 < FL) { const u = ease(clamp(t1 / FL, 0, 1)); cx = lerp(-0.18 * W, W / 2, u); cy = lerp(L.cy + 0.45 * H * (V ? .5 : 1), L.cy, u) - Math.sin(u * Math.PI) * 0.075 * H; w = lerp(L.larg * .58, L.larg, u); amp = 34; f = 3.4; }
+  else { const d = 1 - smooth((t1 - FL) / 0.30); cx = W / 2; cy = L.cy + Math.sin((t1 - FL) * 5) * 0.007 * H * d; w = L.larg; amp = 34 * d; f = 2.6; }
+  const a = amp * Math.sin(2 * Math.PI * f * Math.max(0, t1));
+  document.getElementById('bird').style.transform = `translate(${cx - 120}px,${cy - 30}px) scale(${w / 240})`;
+  document.getElementById('w').setAttribute('d', plie(a));
+  wm.style.opacity = smooth((t - 0.80) / 0.30);
+  const b = smooth((t - 1.00) / 0.30); bl.style.opacity = b; bl.style.transform = `translateY(${(1 - b) * L.bl * .45}px)`;
+  const c = smooth((t - 1.42) / 0.30); cta.style.opacity = c; cta.style.transform = `translate(-50%, ${(1 - c) * L.cta * .5}px)`;
+  fr.style.opacity = window.FROM ? 1 - smooth(t / 0.30) : 0;
+};
+</script></body></html>

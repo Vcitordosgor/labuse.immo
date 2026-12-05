@@ -1,0 +1,276 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<!-- Vidéo 7 « Ce que vous pouvez construire ? » — parcelle 97415000EY1231 (Plateau Caillou, Saint-Paul).
+     Toutes les valeurs affichées viennent de la fiche de l'application (section Potentiel → Gabarit réglementaire) :
+     zone d'implantation 2 866 m², hauteur 12 m max (égout 9 m), 3 015 m² de SDP constructible restante, capacité R+2,
+     reculs du règlement U3c : 4 m sur voie (art. 6), 3 m sur limites (art. 7.2).
+     Sol : photo aérienne IGN ; bâtiments voisins : BD TOPO de l'IGN (emprises et hauteurs) ; scène à plat (maquette).
+     Le volume : 3 niveaux de 1 005 m² (= 3 015 / 3) dans la zone d'implantation, puis le volume de toiture de 9 à 12 m. -->
+<style>
+@font-face{font-family:'Space Grotesk';src:url('/lib/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');font-weight:300 700;font-display:block}
+@font-face{font-family:'Inter';src:url('/lib/fonts/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:'JetBrains Mono';src:url('/lib/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');font-weight:500;font-display:block}
+html,body{margin:0;background:#0A0C0B;overflow:hidden}
+#gl{position:absolute;left:0;top:0}
+.voile{position:absolute;inset:0;pointer-events:none}
+#vig{background:radial-gradient(120% 95% at 50% 50%, rgba(10,12,11,0) 52%, rgba(10,12,11,.62) 100%)}
+.titre{position:absolute;font-family:'Space Grotesk';font-weight:700;color:#E8EFEA;letter-spacing:-.012em;line-height:1.0;white-space:pre;opacity:0;
+  text-shadow:0 0 44px rgba(10,12,11,.85),0 0 12px rgba(10,12,11,.7);will-change:transform}
+.titre i{font-style:normal;color:#4ADE80}
+.lab{position:absolute;font-family:'JetBrains Mono';font-weight:500;color:#E8EFEA;white-space:pre;opacity:0;line-height:1.15;
+  text-shadow:0 0 14px rgba(10,12,11,.95),0 0 4px rgba(10,12,11,.95)}
+.lab b{font-family:'Space Grotesk';font-weight:700;color:#4ADE80;letter-spacing:-.01em}
+#cpt{position:absolute;opacity:0}
+#cpt .k{font-family:'JetBrains Mono';font-weight:500;color:#9AA69F;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+#cpt .n{font-family:'Space Grotesk';font-weight:700;color:#E8EFEA;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cpt .n u{text-decoration:none;color:#4ADE80;font-weight:700}
+#cpt .s{font-family:'JetBrains Mono';font-weight:500;color:#D3DCD6;white-space:nowrap;opacity:0}
+#cpt .s b{color:#4ADE80;font-weight:500}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div class="voile" id="vig"></div>
+<div class="voile" id="vt"></div><div class="voile" id="vc"></div>
+<div class="lab" id="l4"></div><div class="lab" id="l3"></div><div class="lab" id="lz"></div>
+<div id="cpt"><div class="k">SDP constructible</div><div class="n"><span id="cv">0</span> <u>m²</u></div><div class="s">capacité <b>R+2</b> · 12 m max</div></div>
+<div class="titre" id="t1"></div><div class="titre" id="t2"></div><div class="titre" id="t3"></div>
+<script type="importmap">{"imports":{"three":"/lib/three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W = innerWidth, H = innerHeight, V = H > W, k = V ? W / 1080 : H / 1080;     // k : échelle des textes (1 = 1080 px de petit côté)
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const inout = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const outExpo = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const outCubic = x => 1 - Math.pow(1 - clamp(x), 3);
+window.DUR = 15.4;                       // 15 s de film + 0,4 s de marge pour le fondu vers le carton (raccord en mouvement)
+
+// ── données ───────────────────────────────────────────────────────────────────────────────────────────────
+let S;
+const VOIE = i => i <= 14;               // arêtes i→i+1 sur voie (bord ouest et courbe sud-est) ; 15→16 et 16→0 : limites séparatives
+function decale(P, dist) {               // polygone décalé vers l'intérieur, distance propre à chaque arête
+  let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; }
+  const sg = s > 0 ? 1 : -1, n = P.length, L = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    const nx = sg > 0 ? -dy / l : dy / l, ny = sg > 0 ? dx / l : -dx / l, d = dist(i);
+    L.push([[a[0] + nx * d, a[1] + ny * d], [b[0] + nx * d, b[1] + ny * d]]);
+  }
+  const Q = [];
+  for (let i = 0; i < n; i++) {
+    const [p1, p2] = L[(i - 1 + n) % n], [p3, p4] = L[i];
+    const den = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
+    if (Math.abs(den) < 1e-9) { Q.push(p3); continue; }
+    const t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / den;
+    Q.push([p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])]);
+  }
+  return Q;
+}
+const centre = P => { let x = 0, y = 0; for (const p of P) { x += p[0]; y += p[1]; } return [x / P.length, y / P.length]; };
+
+// ── rendu 3D ──────────────────────────────────────────────────────────────────────────────────────────────
+const cv = document.getElementById('gl');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+R.setPixelRatio(1); R.setSize(W, H); R.outputColorSpace = THREE.SRGBColorSpace;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0A0C0B');
+scene.fog = new THREE.Fog('#0A0C0B', V ? 210 : 260, V ? 420 : 520);
+const cam = new THREE.PerspectiveCamera(V ? 52 : 32, W / H, 1, 3000);
+scene.add(new THREE.HemisphereLight('#E4F0EA', '#1C221F', 1.15));
+const sun = new THREE.DirectionalLight('#FFF8EC', 2.1);         // soleil au nord-ouest (hémisphère sud, après-midi)
+sun.position.set(-140, 220, -150); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, near: 10, far: 700 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+scene.add(sun); scene.add(sun.target);
+const X = (x, y) => new THREE.Vector3(x, 0, -y);                // local (est, nord) → scène (x, z = −nord)
+const forme = P => { const s = new THREE.Shape(); P.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.closePath(); return s; };
+const extrude = (P, h) => { const g = new THREE.ExtrudeGeometry(forme(P), { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; };
+
+let bats = [], etages = [], bandes = [], toit, toitBord, over, octx, OV = 2048, OM = 80;
+window.pret = (async () => {
+  S = await (await fetch('/data/scene.json')).json();
+  await document.fonts.load('700 100px "Space Grotesk"'); await document.fonts.load('500 40px "JetBrains Mono"');
+  const tl = new THREE.TextureLoader(); const sol = await tl.loadAsync('/data/sol.jpg');
+  sol.colorSpace = THREE.SRGBColorSpace; sol.anisotropy = R.capabilities.getMaxAnisotropy(); sol.generateMipmaps = true; sol.minFilter = THREE.LinearMipmapLinearFilter;
+  const g = new THREE.PlaneGeometry(600, 600); g.rotateX(-Math.PI / 2);
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: sol })));
+  const ombre = new THREE.Mesh(g, new THREE.ShadowMaterial({ opacity: 0.38 })); ombre.position.y = 0.03; ombre.receiveShadow = true; scene.add(ombre);
+  // calque animé du terrain (contour, reculs, zone, emprise) : un canevas posé sur le sol, ±80 m autour du terrain
+  const c = document.createElement('canvas'); c.width = c.height = OV; octx = c.getContext('2d');
+  over = new THREE.CanvasTexture(c); over.colorSpace = THREE.SRGBColorSpace; over.anisotropy = R.capabilities.getMaxAnisotropy();
+  const go = new THREE.PlaneGeometry(2 * OM, 2 * OM); go.rotateX(-Math.PI / 2);
+  const mo = new THREE.Mesh(go, new THREE.MeshBasicMaterial({ map: over, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false }));
+  mo.position.y = 0.06; mo.renderOrder = 2; scene.add(mo);
+  // bâtiments voisins (BD TOPO IGN), couleur des bâtiments 3D de l'application
+  const mb = new THREE.MeshStandardMaterial({ color: '#9FB3A8', roughness: 0.88, metalness: 0 });
+  for (const b of S.batiments) {
+    const m = new THREE.Mesh(extrude(b.r, b.h), mb); m.castShadow = m.receiveShadow = true; m.visible = false;
+    const [cx, cy] = centre(b.r); m.userData.d = Math.hypot(cx, cy); bats.push(m); scene.add(m);
+  }
+  // le volume : 3 niveaux (dalle claire + bande verte au plancher haut), puis le volume de toiture 9 → 12 m
+  const me = new THREE.MeshStandardMaterial({ color: '#F2F6F3', roughness: 0.55, metalness: 0, emissive: '#26302B', emissiveIntensity: 0.35 });
+  const mv = new THREE.MeshBasicMaterial({ color: '#4ADE80' });
+  for (let i = 0; i < 3; i++) {
+    const e = new THREE.Mesh(extrude(S.emprise, 2.78), me); e.castShadow = e.receiveShadow = true; e.visible = false; etages.push(e); scene.add(e);
+    const sh = forme(S.emprise), trou = new THREE.Path(); decale(S.emprise, () => 0.55).forEach((p, j) => j ? trou.lineTo(p[0], p[1]) : trou.moveTo(p[0], p[1])); trou.closePath(); sh.holes.push(trou);
+    const gb = new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: false }); gb.rotateX(-Math.PI / 2);
+    const bd = new THREE.Mesh(gb, mv); bd.visible = false; bandes.push(bd); scene.add(bd);
+  }
+  toit = new THREE.Mesh(extrude(S.emprise, 3.0), new THREE.MeshBasicMaterial({ color: '#4ADE80', transparent: true, opacity: 0, depthWrite: false }));
+  toit.position.y = 9.0; toit.renderOrder = 3; scene.add(toit);
+  toitBord = new THREE.LineSegments(new THREE.EdgesGeometry(extrude(S.emprise, 3.0)), new THREE.LineBasicMaterial({ color: '#4ADE80', transparent: true, opacity: 0 }));
+  toitBord.position.y = 9.0; scene.add(toitBord);
+  S.Z = decale(S.parcelle, i => VOIE(i) ? 4 : 3);
+  S.cF = centre(S.emprise);
+  console.log('[v7] prêt :', S.batiments.length, 'bâtiments ; emprise centrée en', S.cF.map(v => v.toFixed(1)).join(', '));
+})();
+
+// ── calque du terrain ─────────────────────────────────────────────────────────────────────────────────────
+const cp = (x, y) => [OV / 2 + x * OV / (2 * OM), OV / 2 - y * OV / (2 * OM)];
+const PXM = OV / (2 * OM);                                       // px de canevas par mètre
+function trace(P, ferme = true, neuf = true) { if (neuf) octx.beginPath(); P.forEach((p, i) => { const q = cp(...p); i ? octx.lineTo(...q) : octx.moveTo(...q); }); if (ferme) octx.closePath(); }
+function partiel(P, f) {                                         // le contour dessiné sur la fraction f de son périmètre
+  const Q = [...P, P[0]], L = []; let tot = 0;
+  for (let i = 1; i < Q.length; i++) { const l = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); L.push(l); tot += l; }
+  let reste = f * tot; const out = [Q[0]];
+  for (let i = 1; i < Q.length && reste > 0; i++) {
+    if (L[i - 1] <= reste) { out.push(Q[i]); reste -= L[i - 1]; }
+    else { const u = reste / L[i - 1]; out.push([lerp(Q[i - 1][0], Q[i][0], u), lerp(Q[i - 1][1], Q[i][1], u)]); reste = 0; }
+  }
+  return out;
+}
+function calque(t) {
+  octx.clearRect(0, 0, OV, OV);
+  const fo = inout((t - 0.35) / 1.15);                            // 0,35 → 1,5 s : le contour se dessine
+  const fz = inout((t - 3.0) / 1.25);                             // 3,0 → 4,25 s : les reculs avancent vers l'intérieur
+  const fill = smooth((t - 4.0) / 0.6);                            // 4,0 → 4,6 s : la zone d'implantation se remplit
+  const fe = smooth((t - 5.15) / 0.45);                            // 5,15 → 5,6 s : l'emprise du bâtiment apparaît
+  const out3d = smooth((t - 6.6) / 0.9);                           // la 3D prend le relais : le calque s'efface en partie
+  const P = S.parcelle, Zt = decale(P, i => (VOIE(i) ? 4 : 3) * fz);
+  // bande de recul (ocre, comme le schéma de l'application) et zone d'implantation (vert)
+  if (fz > 0) {
+    octx.save(); trace(P); trace([...Zt].reverse(), true, false); octx.fillStyle = `rgba(150,118,62,${0.50 * smooth(fz * 1.6) * (1 - 0.6 * out3d)})`; octx.fill('evenodd'); octx.restore();
+  }
+  if (fill > 0) { trace(S.Z); octx.fillStyle = `rgba(74,222,128,${0.30 * fill * (1 - 0.55 * out3d)})`; octx.fill(); }
+  // la ligne des reculs (verte), en tirets une fois posée
+  if (fz > 0) {
+    trace(Zt); octx.lineWidth = 0.55 * PXM; octx.strokeStyle = `rgba(74,222,128,${smooth(fz * 3) * (1 - 0.5 * out3d)})`;
+    octx.setLineDash(fz >= 1 ? [1.6 * PXM, 1.0 * PXM] : []); octx.stroke(); octx.setLineDash([]);
+  }
+  // cotes : 4 m sur voie (bord ouest), 3 m sur limite (bord nord)
+  const cote = (i, txt) => {
+    const a = P[i], b = P[(i + 1) % P.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], za = S.Z[i], zb = S.Z[(i + 1) % S.Z.length];
+    // pied de la cote sur la ligne de recul : projection du milieu sur l'arête décalée
+    const dx = zb[0] - za[0], dy = zb[1] - za[1], u = ((m[0] - za[0]) * dx + (m[1] - za[1]) * dy) / (dx * dx + dy * dy), q = [za[0] + u * dx, za[1] + u * dy];
+    const al = smooth((t - 4.25) / 0.35) * (1 - smooth((t - 5.75) / 0.35));
+    if (al <= 0) return;
+    const A = cp(...m), B = cp(...q); octx.strokeStyle = `rgba(232,239,234,${al})`; octx.lineWidth = 0.22 * PXM;
+    octx.beginPath(); octx.moveTo(...A); octx.lineTo(...B); octx.stroke();
+    const nx = (B[0] - A[0]), ny = (B[1] - A[1]), nl = Math.hypot(nx, ny), tx = -ny / nl * 0.9 * PXM, ty = nx / nl * 0.9 * PXM;
+    for (const E of [A, B]) { octx.beginPath(); octx.moveTo(E[0] - tx, E[1] - ty); octx.lineTo(E[0] + tx, E[1] + ty); octx.stroke(); }
+  };
+  cote(2, '4 m'); cote(16, '3 m');
+  // emprise du bâtiment (avant qu'il ne sorte du sol)
+  if (fe > 0) {
+    trace(S.emprise); octx.fillStyle = `rgba(237,243,239,${0.42 * fe * (1 - out3d)})`; octx.fill();
+    octx.lineWidth = 0.32 * PXM; octx.strokeStyle = `rgba(237,243,239,${fe * (1 - out3d)})`; octx.stroke();
+  }
+  // contour de la parcelle (vert LABUSE, plat)
+  if (fo > 0) {
+    trace(partiel(P, fo), fo >= 1); octx.lineWidth = 0.95 * PXM; octx.lineJoin = 'round'; octx.lineCap = 'round';
+    octx.strokeStyle = '#4ADE80'; octx.stroke();
+    if (fo >= 1) { trace(P); octx.fillStyle = `rgba(74,222,128,${0.07 * (1 - smooth((t - 3.0) / 0.6))})`; octx.fill(); }
+  }
+  over.needsUpdate = true;
+}
+
+// ── caméra ────────────────────────────────────────────────────────────────────────────────────────────────
+// 0 → 6 s : à la verticale, nord en haut, lent rapprochement · 6 → 7,9 s : bascule (0 → 57°) et approche du volume ·
+// 6 → 15,4 s : un tour complet autour du volume (départ en douceur, puis vitesse constante, sans arrêt avant le carton)
+function camera(t) {
+  const cF = S.cF;
+  const d0 = V ? lerp(235, 172, inout(t / 6)) : lerp(370, 248, inout(t / 6));
+  const u = inout((t - 6.0) / 1.9);
+  const pitch = THREE.MathUtils.degToRad(lerp(0.05, V ? 54 : 57, u));
+  const dist = lerp(d0, V ? 132 : 118, u) - (V ? 6 : 6) * smooth((t - 8) / 7);
+  const tgt = new THREE.Vector3(lerp(0, cF[0], u), lerp(0, 5.5, u), -lerp(V ? 2 : 2, cF[1], u));
+  const T0 = 6.0, C = 1.6, Ttot = 15.0 - T0;                          // tour complet atteint à 15,0 s
+  const w = 2 * Math.PI / (Ttot - C / 2);                              // vitesse de croisière après la mise en route (C s)
+  const a = t - T0, head = a <= 0 ? 0 : a < C ? w * a * a / (2 * C) : w * (C / 2) + w * (a - C);
+  const off = new THREE.Vector3(-Math.sin(head), 0, Math.cos(head)).multiplyScalar(dist * Math.sin(pitch));
+  cam.position.copy(tgt).add(off); cam.position.y = tgt.y + dist * Math.cos(pitch);
+  cam.up.set(Math.sin(head), 0, -Math.cos(head)); cam.lookAt(tgt);
+  return { head, pitch };
+}
+
+// ── textes ────────────────────────────────────────────────────────────────────────────────────────────────
+const TT = [
+  { id: 't1', txt: V ? 'Ce que vous\npouvez\nconstruire<i> ?</i>' : 'Ce que vous pouvez\nconstruire<i> ?</i>', a: 0.30, b: 2.75 },
+  { id: 't2', txt: 'En 3D<i>.</i>', a: 6.30, b: 10.65 },
+  { id: 't3', txt: 'En un clic<i>.</i>', a: 11.0, b: 99 },
+];
+const TS = V ? 128 : 118, BASE = V ? 1760 : 968, MARGE = V ? 76 : 112;
+for (const T of TT) { const e = document.getElementById(T.id); e.innerHTML = T.txt; e.style.fontSize = TS * k + 'px'; e.style.left = MARGE * k + 'px'; e.style.transformOrigin = '0% 100%'; }
+function textes(t) {
+  let vt = 0;
+  for (const T of TT) {
+    const e = document.getElementById(T.id), um = t - T.a;
+    const al = clamp(um / 0.07) * (1 - smooth((t - T.b) / 0.28));
+    const s = 1 + 0.40 * (1 - outExpo(clamp(um / 0.24))) + 0.008 * clamp((um - 0.24) / 4);
+    e.style.opacity = um < 0 ? 0 : al;
+    e.style.top = (BASE * k - e.offsetHeight) + 'px';
+    e.style.transform = `scale(${s})`;
+    vt = Math.max(vt, um < 0 ? 0 : al);
+  }
+  document.getElementById('vt').style.background =
+    `radial-gradient(${V ? '120% 34%' : '60% 46%'} at ${V ? '30% 96%' : '16% 96%'}, rgba(10,12,11,${0.62 * vt}) 0%, rgba(10,12,11,0) 70%)`;
+}
+// compteur de SDP : 1 005 m² par niveau, il monte avec chaque niveau jusqu'à 3 015 m² (valeur de l'application)
+const cpt = document.getElementById('cpt');
+cpt.style.fontSize = '0';
+cpt.querySelector('.k').style.fontSize = (V ? 40 : 34) * k + 'px';
+cpt.querySelector('.n').style.fontSize = (V ? 156 : 132) * k + 'px';
+cpt.querySelector('.n').style.margin = (V ? 14 : 10) * k + 'px 0 ' + (V ? 14 : 10) * k + 'px';
+cpt.querySelector('.s').style.fontSize = (V ? 40 : 34) * k + 'px';
+if (V) { cpt.style.left = MARGE * k + 'px'; cpt.style.top = 150 * k + 'px'; } else { cpt.style.right = 112 * k + 'px'; cpt.style.top = 92 * k + 'px'; cpt.style.textAlign = 'right'; }
+const ET = [6.85, 7.85, 8.85], DE = 0.5;                            // chaque niveau sort du sol en 0,5 s, un par seconde
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function volume(t) {
+  let sdp = 0;
+  for (let i = 0; i < 3; i++) {
+    const f = outCubic((t - ET[i]) / DE), on = t >= ET[i];
+    etages[i].visible = bandes[i].visible = on && f > 0.002;
+    etages[i].scale.y = Math.max(0.002, f); etages[i].position.y = 3 * i;
+    bandes[i].position.y = 3 * i + 2.78 * f; bandes[i].scale.y = Math.min(1, f * 4);
+    sdp += 1005 * clamp((t - ET[i]) / DE);
+  }
+  const ft = smooth((t - 9.55) / 0.5);
+  toit.material.opacity = 0.16 * ft; toitBord.material.opacity = 0.9 * ft; toitBord.visible = toit.visible = ft > 0;
+  cpt.style.opacity = smooth((t - 6.45) / 0.3);
+  document.getElementById('cv').textContent = fmt(Math.min(3015, sdp));
+  cpt.querySelector('.s').style.opacity = smooth((t - 9.45) / 0.35);
+  document.getElementById('vc').style.background = V
+    ? `radial-gradient(110% 26% at 20% 6%, rgba(10,12,11,${0.6 * smooth((t - 6.45) / 0.3)}) 0%, rgba(10,12,11,0) 70%)`
+    : `radial-gradient(48% 40% at 90% 8%, rgba(10,12,11,${0.62 * smooth((t - 6.45) / 0.3)}) 0%, rgba(10,12,11,0) 70%)`;
+}
+function voisins(t) {                                               // les bâtiments voisins se lèvent en vague depuis le terrain
+  for (const m of bats) { const f = outCubic((t - 6.05 - m.userData.d / 320) / 0.7); m.visible = f > 0.002; m.scale.y = Math.max(0.002, f); }
+}
+// étiquettes du plan à la verticale : reculs et zone d'implantation (valeurs de l'application)
+const L4 = document.getElementById('l4'), L3 = document.getElementById('l3'), LZ = document.getElementById('lz');
+L4.innerHTML = 'recul\n<b>4 m</b>'; L3.innerHTML = 'recul <b>3 m</b>'; LZ.innerHTML = 'zone d’implantation\n<b>2 866 m²</b>';
+for (const e of [L4, L3, LZ]) e.style.fontSize = (V ? 30 : 24) * k + 'px';
+for (const e of [L4, L3, LZ]) e.querySelectorAll('b').forEach(b => b.style.fontSize = (V ? 58 : 46) * k + 'px');
+LZ.style.textAlign = 'center'; L4.style.textAlign = 'right';
+const ecran = (x, y, h = 0) => { const v = new THREE.Vector3(x, h, -y).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+function etiquettes(t) {
+  const al = i => smooth((t - 4.3 - 0.12 * i) / 0.3) * (1 - smooth((t - 5.7) / 0.3));
+  const P = S.parcelle, mid = (i) => [(P[i][0] + P[(i + 1) % P.length][0]) / 2, (P[i][1] + P[(i + 1) % P.length][1]) / 2];
+  let [x, y] = ecran(mid(2)[0] - 2.5, mid(2)[1]); L4.style.left = (x - L4.offsetWidth) + 'px'; L4.style.top = (y - L4.offsetHeight / 2) + 'px'; L4.style.opacity = al(0);
+  [x, y] = ecran(mid(16)[0], mid(16)[1] + 2.5); L3.style.left = (x - L3.offsetWidth / 2) + 'px'; L3.style.top = (y - L3.offsetHeight) + 'px'; L3.style.opacity = al(1);
+  [x, y] = ecran(-3.5, -6); LZ.style.left = (x - LZ.offsetWidth / 2) + 'px'; LZ.style.top = (y - LZ.offsetHeight / 2) + 'px'; LZ.style.opacity = al(2);
+}
+window.render = async (t) => {
+  await window.pret;
+  camera(t); calque(t); voisins(t); volume(t);
+  R.render(scene, cam);
+  etiquettes(t); textes(t);
+};
+</script></body></html>

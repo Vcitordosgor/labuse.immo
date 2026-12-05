@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>html,body{margin:0;background:#0A0C0B}canvas{display:block}</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+// La photo aérienne fixe de la fenêtre LABUSE (vidéo 6) : la carte de la vidéo 2 (lib/s-commun.js, carte()), centrée sur le terrain 97415000EY1231,
+// 400 m de large (définition native des photos IGN), limites de parcelles en traits clairs fins, terrain en contour #4ADE80 à plat. Rendue une fois, enregistrée en PNG.
+import {TERRAIN,S1,chargerCarte,carte} from '/lib/s-commun.js';
+window.DUR=1/30;
+window.pret=chargerCarte();
+window.render=()=>{ const g=document.getElementById('c').getContext('2d'); carte(g,{x:TERRAIN.x,y:TERRAIN.y,cx:960,cy:540,s:S1},{assombrir:0.12,plein:0.10,trait:3}); };
+</script></body></html>

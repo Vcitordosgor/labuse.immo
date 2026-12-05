@@ -1,0 +1,365 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:'Space Grotesk';font-weight:300 700;font-display:block;src:url('/lib/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:300 700;font-display:block;src:url('/lib/fonts/space-grotesk-latin-ext-wght-normal.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:'Inter';font-weight:100 900;font-display:block;src:url('/lib/fonts/inter-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-weight:100 900;font-display:block;src:url('/lib/fonts/inter-latin-ext-wght-normal.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:'JetBrains Mono';font-weight:500;font-display:block;src:url('/lib/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:700;font-display:block;src:url('/lib/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2')}
+html,body{margin:0;overflow:hidden;background:#0A0C0B}
+#c{position:absolute;left:0;top:0}
+.titre{position:absolute;left:0;top:0;font-family:'Space Grotesk',sans-serif;font-weight:700;line-height:1;letter-spacing:-.03em;color:#E8EFEA;white-space:nowrap;opacity:0;
+  text-shadow:0 0 60px rgba(10,12,11,.95),0 0 18px rgba(10,12,11,.9);-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+.titre b{color:#4ADE80;font-weight:700}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="titre" id="t0">Un terrain<b>.</b></div>
+<div class="titre" id="t1">Dix sites<b>.</b></div>
+<div class="titre" id="t2">Avant<b>.</b></div>
+<div class="titre" id="t3">Maintenant<b>.</b></div>
+<div class="titre" id="t4">Une seule<br>fiche<b>.</b></div>
+<script type="module">
+// VIDÉO 6 — « DIX ONGLETS ». 15 s (450 images à 30 i/s), suivies du carton de fin commun (3 s). Une seule scène, mise en page selon window.W × window.H
+// (1920×1080 ou 1080×1920 : chaque format a son propre cadrage, aucun rognage).
+//   0–2 s    une fenêtre de navigateur vide (stylisée, sombre)                         « Un terrain. »
+//   2–6 s    dix onglets s'ouvrent, de plus en plus vite (titres seuls, pastille neutre)  « Dix sites. »
+//   6–8 s    la barre déborde (les onglets réclament leur place, sortent du cadre de la fenêtre), tout tremble à peine   « Avant. »
+//   8–12 s   les onglets sont aspirés dans une petite fenêtre LABUSE, le navigateur s'y engouffre, puis la fenêtre LABUSE s'ouvre
+//            sur la VRAIE fiche parcelle (captures de l'application, parcelle 97415000EY1231, valeur « Identité » masquée)   « Maintenant. »
+//   12–15 s  lent zoom sur la fiche                                                     « Une seule fiche. »
+// Grille : un temps = 0,5 s ; chaque texte claque sur un temps (images 15, 60, 180, 240, 360).
+import {clamp,lerp,prog,ease,oiseau} from '/lib/anim.js';
+import {fiche,chargerFiche,ecran,cadre,arrondi,BLOCS,LARG,FOND} from '/lib/m-fiche.js';
+const $=(i)=>document.getElementById(i);
+const W=+(window.W||1920), H=+(window.H||1080), V=H>W, DPR=+(window.DPR||1);
+document.documentElement.style.width=document.body.style.width=W+'px'; document.documentElement.style.height=document.body.style.height=H+'px';
+const cv=$('c'); cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); cv.style.width=W+'px'; cv.style.height=H+'px';
+// canevas en mémoire (willReadFrequently) : le canevas accéléré de Chromium sans GPU perdait parfois tout son contenu en cours d'image
+const g=cv.getContext('2d',{willReadFrequently:true}); const tmp=document.createElement('canvas'); tmp.width=cv.width; tmp.height=cv.height; const G=tmp.getContext('2d',{willReadFrequently:true});
+window.DUR=15;
+
+// ───────────── outils de rythme (formules de la vidéo 2, lib/s-commun.js) ─────────────
+const ressort=(u,w=16,z=0.42)=>{ if(u<=0) return 0; w*=0.82; z=Math.min(0.93,z+0.22); const wd=w*Math.sqrt(1-z*z); return 1-Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u)); };
+const pouls=(t,t0,montee=0.1,retombee=0.4)=>{ const u=t-t0; if(u<=0) return 0; if(u<montee) return ease.smooth(u/montee); return Math.pow(clamp(1-(u-montee)/retombee),2); };
+const chute=(t,t0,duree=0.25,p=2)=>{ const u=t-t0, A=1/30; if(u<0) return 0; if(u<A) return 0.5+0.5*u/A; return Math.pow(clamp(1-(u-A)/Math.max(duree,0.2)),p); };
+const lisse5=(x)=>{ x=clamp(x); return x*x*x*(x*(x*6-15)+10); };
+function claque(el,t,t0,{duree=0.2,de=1.5,sortie=null,dureeSortie=0.16}={}){              // le texte qui claque (vidéo 2) : à peine plus gros, en fondu, puis il se pose
+  const D=duree*1.7, DE=1+(de-1)*0.3, p=prog(t,t0,t0+D); let a=t<t0?0:ease.out(clamp((t-t0)/(D*0.6))), s=lerp(DE,1,ease.out5(p));
+  let tx=0; if(sortie!==null&&t>=sortie){ const q=prog(t,sortie,sortie+Math.max(dureeSortie,0.16)); a*=1-q; tx=-40*ease.in(q); }
+  el.style.opacity=a; el.style.transform=`translate(${el._x+tx}px,${el._y}px) scale(${s})`; }
+
+// ───────────── la grille de temps ─────────────
+const TEMPS=0.5;
+const T={UN:1*TEMPS, DIX:4*TEMPS, AVANT:12*TEMPS, MAINT:16*TEMPS, FICHE:24*TEMPS, FIN:30*TEMPS};
+const NOMS=['Cadastre','PLU','Géorisques','DVF','Sitadel','BODACC','Géoportail','Infogreffe','Météo-France','Mairie'];
+const INIT=NOMS.map(n=>n[0].normalize('NFD')[0]);
+// les onglets s'ouvrent de plus en plus vite : le premier SUR le temps (2,0 s), puis des écarts de 0,66 s × 0,86ⁿ → le dixième à 5,51 s
+const OUVRE=(()=>{ const o=[T.DIX]; let d=0.66; for(let i=1;i<10;i++){ o.push(o[i-1]+d); d*=0.86; } return o.map(x=>Math.round(x*1000)/1000); })();
+const T_PRESSION=[5.72,6.22];                     // la barre se met à déborder, pour être pleine sur « Avant. »
+const T_CHASSE=6.12, PAS_CHASSE=0.2, CHASSE=[2,7,0,5,9,3,6,1,8];  // pendant « Avant. », on cherche : l'onglet actif saute de l'un à l'autre
+const T_TREMBLE=[6.0,6.25,7.88,8.2];              // tremblement : monte, tient, retombe (quelques px)
+const T_ASPI=T.MAINT, PAS_ASPI=0.05, VOL=0.5;     // aspiration : un onglet toutes les 0,05 s, 0,5 s de vol chacun
+const T_REPLI=[8.3,9.12];                         // le navigateur s'engouffre dans la fenêtre LABUSE
+const T_OUVRE_L=19*TEMPS;                         // 9,5 s : la fenêtre LABUSE s'ouvre (sur un temps)
+const T_PHOTO=[9.58,9.98], T_ENTREE=9.76, T_POSEE=10.45;   // la photo aérienne, puis la fiche entre bloc par bloc
+const T_CADRES=10.75, PAS_CADRE=0.2;              // le cadre vert passe sur les six tuiles (une toutes les 0,2 s), toutes marquées sur « Une seule fiche. »
+
+// ───────────── la mise en page de chaque format ─────────────
+// winA : la fenêtre du navigateur ; winB : la fenêtre LABUSE ouverte. Tout est en px du cadre.
+const L = V ? {
+    winA:{x:48,y:600,w:984,h:1160}, winB:{x:32,y:580,w:1016,h:1260}, rayon:26,
+    rows:2, stripTop:12, rowH:66, tabH:58, toolbarH:84, rowsB:1,
+    tabFont:31, pastD:32, padL:16, gap:12, gap2:14, closeW:13, padR:16, minTxt:38, plusW:58,
+    addrFont:32, addrH:54, headFont:66, unit:1.35,
+    titre:{F:172, x:64, base:330, haut:true},
+    fiche:{k0:1016/399, bas0:368, k1:3.995, cx1:10, cy1:48},
+    photo:{s:0.42},
+  } : {
+    winA:{x:112,y:70,w:1696,h:700}, winB:{x:40,y:36,w:1840,h:1008}, rayon:20,
+    rows:1, stripTop:10, rowH:60, tabH:54, toolbarH:66, rowsB:1,
+    tabFont:24, pastD:24, padL:14, gap:10, gap2:12, closeW:10, padR:14, minTxt:30, plusW:50,
+    addrFont:26, addrH:44, headFont:54, unit:1.15,
+    titre:{F:160, x:108, base:990, haut:false},
+    fiche:{k0:2.02, k1:2.42},
+    photo:{s:0.86},
+  };
+const stripH=(rows)=>L.stripTop+rows*L.rowH+(rows>1?2:0);
+const chromeA=stripH(L.rows)+L.toolbarH, chromeB=stripH(L.rowsB)+L.toolbarH;
+const C={x:L.winB.x+L.winB.w/2, y:L.winB.y+L.winB.h/2};          // où tout est aspiré : le centre de la fenêtre LABUSE
+const SEED=0.2;                                                  // la fenêtre LABUSE, petite, pendant l'aspiration
+
+// ───────────── couleurs (DA sombre de LABUSE) ─────────────
+const COL={fond:'#0A0C0B', fen:'#131916', barre:'#0E1210', outil:'#18201C', page:'#111613', bord:'#34403A', sep:'#26302B', dim:'#6B7871', txt:'#9AA69F', hi:'#E8EFEA',
+  carte:'#131916', carteBord:'#232C27', pastille:'#29332D', pastTxt:'#C4CFC8', ligne:'#222B26', bloc:'#19211D', vert:'#4ADE80'};
+const mix=(a,b,t)=>{ const p=(h)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)); const A=p(a),B=p(b); return `rgb(${A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(',')})`; };
+
+// ───────────── données chargées ─────────────
+const image=(src)=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error(src));i.src=src;});
+let PHOTO=null, NAT=[], OISEAU=null, CAP=0;
+const fontTab=()=>`500 ${L.tabFont}px Inter`;
+
+// ───────────── les onglets ─────────────
+// activité de chaque onglet : intervalles où il est l'onglet actif (le dernier ouvert, puis la « chasse » pendant « Avant. »)
+const ACTIFS=NOMS.map(()=>[]);
+OUVRE.forEach((o,i)=>ACTIFS[i].push([o, i<9?OUVRE[i+1]:T_CHASSE]));
+CHASSE.forEach((i,j)=>ACTIFS[i].push([T_CHASSE+j*PAS_CHASSE, j<CHASSE.length-1?T_CHASSE+(j+1)*PAS_CHASSE:99]));
+const actif=(i,t)=>{ let a=0; for(const [s,e] of ACTIFS[i]) a=Math.max(a,ease.smooth(prog(t,s,s+0.1))*(1-ease.smooth(prog(t,e,e+0.1)))); return a; };
+// l'onglet affiché (barre d'adresse, page) : celui dont l'activation est la plus récente ; s = début de son activation ; p = le précédent
+function affiche(t){ let best=null; ACTIFS.forEach((iv,i)=>iv.forEach(([s])=>{ if(s<=t&&(!best||s>best.s)) best={i,s}; }));
+  if(!best) return null; let prev=null; ACTIFS.forEach((iv,i)=>iv.forEach(([s])=>{ if(s<best.s&&(!prev||s>prev.s)) prev={i,s}; })); best.p=prev?prev.i:-1; return best; }
+const croit=(i,t)=>clamp(ressort(t-OUVRE[i],20,0.72),0,1.02);
+const pression=(t)=>ease.inOut(prog(t,T_PRESSION[0],T_PRESSION[1]));
+const tremble=(t)=>ease.smooth(prog(t,T_TREMBLE[0],T_TREMBLE[1]))*(1-ease.smooth(prog(t,T_TREMBLE[2],T_TREMBLE[3])));
+const rangee=(i)=>L.rows>1&&i>=5?1:0;
+const minW=()=>L.padL+L.pastD+L.gap+L.minTxt+L.padR;
+// disposition des onglets à l'instant t (coordonnées locales de la fenêtre A) → [{i,x,y,w,h,a,rot,alpha}] et la position du bouton « + »
+function disposition(t){
+  const tt=Math.min(t,T_ASPI-0.001), p=pression(tt), tr=tremble(t), S0=L.padL*0+14, S1=L.winA.w-14-L.plusW, S=S1-S0, out=[]; let plus=null, finR=[];
+  for(let r=0;r<L.rows;r++){
+    const ids=[...Array(10).keys()].filter(i=>rangee(i)===r&&tt>=OUVRE[i]); const m=minW();
+    const base=(i,f)=>m+(NAT[i]-m)*Math.max(actif(i,tt),f), tot=(f)=>ids.reduce((s,i)=>s+croit(i,tt)*base(i,f),0);
+    const St=S*(1+0.14*p);                                                  // sous la pression, la rangée réclame 14 % de place en plus qu'elle n'en a : elle déborde des deux côtés
+    let f=1; if(tot(1)>St){ if(tot(0)>=St) f=0; else { let a=0,b=1; for(let k=0;k<22;k++){ const c=(a+b)/2; if(tot(c)>St) b=c; else a=c; } f=a; } }
+    const ws=ids.map(i=>croit(i,tt)*base(i,f)), T_=ws.reduce((s,w)=>s+w,0);
+    let x=S0-Math.max(0,T_-S)/2; const y=L.stripTop+r*L.rowH+(L.rowH-L.tabH)-(L.rows>1?2:0)+ (r? 2:0);
+    ids.forEach((i,n)=>{ const w=ws[n]; const cx=x+w/2; let d=0, rot=0, dy=0; if(cx>L.winA.w) d=cx-L.winA.w; else if(cx<0) d=cx;
+      const q=clamp(Math.abs(d)/240); rot=Math.sign(d)*q*0.055; dy=q*9;
+      const ph=i*1.7, jx=tr*2.2*(Math.sin(2*Math.PI*11.3*t+ph)*0.7+Math.sin(2*Math.PI*17.9*t+ph*2.1)*0.3), jy=tr*1.6*Math.sin(2*Math.PI*13.1*t+ph*0.7);
+      out.push({i,x:x+jx,y:y+dy+jy,w,h:L.tabH,a:actif(i,tt),rot,alpha:clamp((tt-OUVRE[i])/0.08)}); x+=w; });
+    finR[r]={x,y};
+  }
+  // le bouton « + » suit le dernier onglet ; en vertical, il passe de la première rangée à la seconde quand le sixième onglet s'ouvre
+  if(L.rows>1&&tt>=OUVRE[5]){ const q=clamp(croit(5,tt)); plus={x:lerp(finR[0].x,finR[1].x,q),y:lerp(finR[0].y,finR[1].y,q)}; }
+  else plus=finR[0]||{x:S0,y:L.stripTop+(L.rowH-L.tabH)};
+  return {tabs:out,plus};
+}
+
+// ───────────── dessin : primitives ─────────────
+function rr(c,x,y,w,h,r,haut=true,bas=true){ const a=haut?r:0, b=bas?r:0; c.beginPath(); c.moveTo(x+a,y); c.lineTo(x+w-a,y); if(a) c.arcTo(x+w,y,x+w,y+a,a); c.lineTo(x+w,y+h-b); if(b) c.arcTo(x+w,y+h,x+w-b,y+h,b); c.lineTo(x+b,y+h); if(b) c.arcTo(x,y+h,x,y+h-b,b); c.lineTo(x,y+a); if(a) c.arcTo(x,y,x+a,y,a); c.closePath(); }
+function oiseauEn(c,x,y,larg,couleur=COL.vert,deg=0){ const s=larg/240; c.save(); c.translate(x-120*s,y-35*s); c.scale(s,s); c.fillStyle=couleur; c.fill(deg?new Path2D(oiseau(deg)):OISEAU); c.restore(); }
+// un onglet : carte aux coins hauts arrondis, pastille neutre (initiale en mono), titre (tronqué en fondu s'il manque de place), croix
+function onglet(c,o,{nom,init,labuse=false}){
+  const {x,y,w,h,a}=o; if(w<2) return; const r=Math.min(10*L.unit,w/2);
+  c.save(); c.globalAlpha*=o.alpha??1; if(o.rot){ c.translate(x+w/2,y+h/2); c.rotate(o.rot); c.translate(-(x+w/2),-(y+h/2)); }
+  const fond=mix(COL.carte,COL.outil,a);
+  if(o.ombre){ c.shadowColor='rgba(0,0,0,0.55)'; c.shadowBlur=18*DPR*(o.sc||1); c.shadowOffsetY=6*DPR*(o.sc||1); }
+  rr(c,x,y,w,h+(a>0.5?2:0),r,true,false); c.fillStyle=fond; c.fill(); c.shadowColor='transparent';
+  c.lineWidth=1.2; c.strokeStyle=mix(COL.carteBord,COL.sep,a); rr(c,x+0.6,y+0.6,w-1.2,h,r,true,false); c.stroke();
+  c.beginPath(); c.rect(x+2,y,w-4,h); c.clip();
+  const cy=y+h/2, px=x+L.padL; let tx;
+  if(labuse){ oiseauEn(c,px+L.pastD*0.62,cy+1,L.pastD*1.25); tx=px+L.pastD*1.25+L.gap; }
+  else { c.fillStyle=COL.pastille; c.beginPath(); c.arc(px+L.pastD/2,cy,L.pastD/2,0,7); c.fill();
+    c.fillStyle=COL.pastTxt; c.font=`700 ${Math.round(L.pastD*0.52)}px "JetBrains Mono"`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(init,px+L.pastD/2,cy+1); tx=px+L.pastD+L.gap; }
+  const fin=x+w-L.padR-L.closeW-L.gap2, dispo=fin-tx;
+  c.textAlign='left'; c.textBaseline='middle';
+  if(labuse){ c.font=`700 ${L.tabFont}px "Space Grotesk"`; c.letterSpacing=(0.06*L.tabFont)+'px'; c.fillStyle=COL.hi; c.fillText('LA',tx,cy+1); const lw=c.measureText('LA').width; c.fillStyle=COL.vert; c.fillText('BUSE',tx+lw,cy+1); c.letterSpacing='0px'; }
+  else { c.font=fontTab(); c.fillStyle=mix(COL.txt,COL.hi,a); c.fillText(nom,tx,cy+1); const tw=c.measureText(nom).width;
+    if(tw>dispo-1){ const gr=c.createLinearGradient(fin-26*L.unit,0,fin+2,0); gr.addColorStop(0,fond.replace('rgb','rgba').replace(')',',0)')); gr.addColorStop(1,fond); c.fillStyle=gr; c.fillRect(fin-26*L.unit,y+2,w,h-4); } }
+  const ca=clamp((w-minW()-4)/16); if(ca>0.01){ const xx=x+w-L.padR-L.closeW/2; c.globalAlpha*=ca; c.strokeStyle=COL.dim; c.lineWidth=1.6*L.unit; const k=L.closeW/2;
+    c.beginPath(); c.moveTo(xx-k,cy-k+1); c.lineTo(xx+k,cy+k+1); c.moveTo(xx+k,cy-k+1); c.lineTo(xx-k,cy+k+1); c.stroke(); }
+  c.restore();
+}
+// la barre d'outils : précédent, suivant, recharger, champ d'adresse
+function barreOutils(c,w,y,{texte=null,alphaTexte=1,caret=0,labuse=false}={}){
+  c.fillStyle=COL.outil; c.fillRect(0,y,w,L.toolbarH); c.fillStyle=COL.sep; c.fillRect(0,y+L.toolbarH-1,w,1);
+  const cy=y+L.toolbarH/2, u=L.unit; c.strokeStyle=COL.dim; c.lineWidth=2.2*u; c.lineCap='round'; c.lineJoin='round';
+  const chev=(x,dir)=>{ c.beginPath(); c.moveTo(x+5*u*dir,cy-8*u); c.lineTo(x-4*u*dir,cy); c.lineTo(x+5*u*dir,cy+8*u); c.stroke(); };
+  chev(30*u,1); chev(68*u,-1);
+  c.beginPath(); c.arc(106*u,cy,8*u,-0.4,Math.PI*1.45); c.stroke(); c.beginPath(); c.moveTo(106*u+8*u*Math.cos(-0.4)+4*u,cy+8*u*Math.sin(-0.4)-5*u); c.lineTo(106*u+8*u*Math.cos(-0.4),cy+8*u*Math.sin(-0.4)); c.lineTo(106*u+8*u*Math.cos(-0.4)-5*u,cy+8*u*Math.sin(-0.4)-3*u); c.stroke();
+  const ax=140*u, aw=w-ax-28*u, ah=L.addrH; rr(c,ax,cy-ah/2,aw,ah,ah/2); c.fillStyle=COL.fond; c.fill(); c.strokeStyle=COL.sep; c.lineWidth=1.2; c.stroke();
+  const tx=ax+22*u; c.font=`500 ${L.addrFont}px "JetBrains Mono"`; c.textAlign='left'; c.textBaseline='middle';
+  if(labuse){ c.fillStyle=COL.dim; c.fillText('app.',tx,cy+1); const a=c.measureText('app.').width; c.fillStyle=COL.hi; c.fillText('labuse',tx+a,cy+1); const b=c.measureText('labuse').width; c.fillStyle=COL.vert; c.fillText('.immo',tx+a+b,cy+1); }
+  else if(texte){ c.globalAlpha*=alphaTexte; c.fillStyle=COL.pastTxt; c.fillText(texte,tx,cy+1); c.globalAlpha/=alphaTexte||1; }
+  if(caret>0.01){ c.save(); c.globalAlpha*=caret; c.fillStyle=COL.hi; c.fillRect(tx,cy-L.addrFont*0.62,2*u,L.addrFont*1.24); c.restore(); }
+}
+// le corps d'une fenêtre (ombre, fond, contour) ; renvoie rien — le contenu est dessiné ensuite dans le clip
+function corps(c,w,h,{ombre=1}={}){
+  c.save(); if(ombre>0){ c.shadowColor=`rgba(0,0,0,${0.6*ombre})`; c.shadowBlur=70*DPR; c.shadowOffsetY=24; }
+  rr(c,0,0,w,h,L.rayon); c.fillStyle=COL.fen; c.fill(); c.restore();
+}
+function contour(c,w,h,couleur=COL.bord,ep=1.5){ c.strokeStyle=couleur; c.lineWidth=ep; rr(c,ep/2,ep/2,w-ep,h-ep,L.rayon); c.stroke(); }
+
+// ───────────── les pages vides des dix sites : le titre, puis des lignes grises (aucun contenu, aucun logo) ─────────────
+const rng=(s)=>()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; };
+const PAGES=NOMS.map((n,i)=>{ const R=rng(97+i*131); const el=[]; const type=i%3;
+  // unités : fraction de la largeur utile (x, w) et px de mise en page × unit (y, h)
+  el.push({k:'titre'}); el.push({k:'l',x:0,y:L.headFont*1.25,w:0.22+0.2*R(),h:12});
+  let y=L.headFont*1.25+48;
+  if(type===0){ for(let j=0;j<9;j++){ el.push({k:'l',x:0,y,w:0.36+0.24*R(),h:11}); y+=30; } el.push({k:'b',x:0.66,y:L.headFont*1.25+48,w:0.34,h:200}); }
+  else if(type===1){ el.push({k:'b',x:0,y,w:1,h:130}); y+=158; for(let c=0;c<3;c++){ el.push({k:'b',x:c*0.345,y,w:0.31,h:96}); el.push({k:'l',x:c*0.345,y:y+112,w:0.2+0.08*R(),h:11}); el.push({k:'l',x:c*0.345,y:y+138,w:0.14+0.1*R(),h:11}); } }
+  else { for(let j=0;j<6;j++){ el.push({k:'b',x:0,y,w:0.05,h:54}); el.push({k:'l',x:0.075,y:y+8,w:0.3+0.3*R(),h:12}); el.push({k:'l',x:0.075,y:y+34,w:0.18+0.2*R(),h:10}); y+=78; } }
+  return el; });
+function page(c,i,x0,y0,pw,ph,q,alpha=1){
+  if(i<0||alpha<=0.003) return; const pad=44*L.unit, uw=pw-2*pad, u=L.unit; c.save(); c.beginPath(); c.rect(x0,y0,pw,ph); c.clip(); c.globalAlpha*=alpha;
+  PAGES[i].forEach((e,n)=>{ const a=clamp((q-0.04*n)/0.22); if(a<=0.003) return; const dy=(1-ease.out(a))*8*u; c.globalAlpha=alpha*a;
+    if(e.k==='titre'){ c.font=`600 ${L.headFont}px Inter`; c.fillStyle=COL.txt; c.textAlign='left'; c.textBaseline='alphabetic'; c.fillText(NOMS[i],x0+pad,y0+pad+L.headFont*0.86+dy); return; }
+    const yy=y0+pad+e.y*u+dy; if(yy>y0+ph) return; c.fillStyle=e.k==='l'?COL.ligne:COL.bloc; rr(c,x0+pad+e.x*uw,yy,e.w*uw,e.h*u,e.k==='l'?e.h*u/2:8*u); c.fill(); });
+  c.restore();
+}
+
+// ───────────── la fenêtre A : le navigateur ─────────────
+function fenetreA(c,t,{sansOnglets=null}={}){
+  const w=L.winA.w, h=L.winA.h, sh=stripH(L.rows);
+  corps(c,w,h); c.save(); rr(c,0,0,w,h,L.rayon); c.clip();
+  c.fillStyle=COL.barre; c.fillRect(0,0,w,sh);
+  const af=affiche(Math.min(t,T_ASPI)); let texte=null, aTexte=1;
+  if(af){ texte=NOMS[af.i]; aTexte=af.s>=T_CHASSE-1e-6?1:ease.smooth(prog(t,af.s+0.02,af.s+0.1)); }
+  const caret=t<OUVRE[0]?0.5+0.5*Math.cos(2*Math.PI*t/1.0):0;              // le curseur clignote doucement dans le champ vide
+  barreOutils(c,w,sh,{texte,alphaTexte:aTexte,caret:caret>0.5?ease.smooth((caret-0.5)*2):0});
+  const py=sh+L.toolbarH, ph=h-py; c.fillStyle=COL.page; c.fillRect(0,py,w,ph);
+  // à l'ouverture d'un onglet, sa page se remplit (0,75 s) ; pendant la chasse (« Avant. »), la page suivante est déjà là : fondu enchaîné de deux images, sans creux
+  const chasse=af&&af.s>=T_CHASSE-1e-6;
+  if(af){ const q=chasse?prog(t,af.s-0.1,af.s+0.12):prog(t,af.s+0.03,af.s+0.75); const sortie=ease.smooth(prog(t,af.s,af.s+(chasse?0.07:0.06))), entree=ease.smooth(prog(t,af.s+(chasse?0:0.03),af.s+(chasse?0.07:0.1)));
+    if(af.p>=0&&sortie<1) page(c,af.p,0,py,w,ph,1,1-sortie); page(c,af.i,0,py,w,ph,q,entree);
+    // la barre de chargement (neutre), en haut de la page
+    const ch=prog(t,af.s,af.s+0.42); if(ch<1&&!chasse){ c.globalAlpha=1-ease.in(prog(ch,0.75,1)); c.fillStyle=COL.dim; c.fillRect(0,py,w*ease.out(ch),3*L.unit); c.globalAlpha=1; } }
+  c.restore(); contour(c,w,h);
+  // les onglets : dessinés sans clip (quand la barre déborde, ils sortent du cadre de la fenêtre), l'actif par-dessus
+  const D=disposition(t); const tabs=D.tabs.filter(o=>!sansOnglets||!sansOnglets(o.i)).sort((a,b)=>a.a-b.a);
+  for(const o of tabs) onglet(c,{...o,ombre:pression(Math.min(t,T_ASPI))>0.02},{nom:NOMS[o.i],init:INIT[o.i]});
+  // le bouton « + »
+  const P=D.plus, u=L.unit, s=L.tabH*0.62; c.save(); c.strokeStyle=COL.dim; c.lineWidth=2*u; const x=P.x+L.plusW/2, y=P.y+L.tabH/2; c.beginPath(); c.moveTo(x-s*0.32,y); c.lineTo(x+s*0.32,y); c.moveTo(x,y-s*0.32); c.lineTo(x,y+s*0.32); c.stroke(); c.restore();
+  return D;
+}
+
+// ───────────── la fenêtre B : LABUSE, la fiche réelle ─────────────
+// la fiche (document fermé, captures à 5 px par px CSS, valeur « Identité » masquée) ; R = rectangle de clip local [x0,y0,x1,y1]
+const HDOC_F=1544, TRANCHE=386;                                       // la capture (1995×7720 px) est découpée en tranches de 386 px CSS (1930 px) : jamais de texture géante
+let TR=[];
+async function trancher(){ const J=fiche.jeux[5]; TR=[]; for(let y=0;y<HDOC_F;y+=TRANCHE){ const h=Math.min(TRANCHE,HDOC_F-y); TR.push({y,h,bm:await createImageBitmap(J.F,0,y*5,LARG*5,h*5)}); } }
+// copie un rectangle de la fiche (px CSS) vers l'écran, tranche par tranche
+function copier(c,sx,sy,sw,sh,dx,dy,dw,dh){ const ky=dh/sh; for(const T of TR){ const a=Math.max(sy,T.y), z=Math.min(sy+sh,T.y+T.h); if(z<=a) continue;
+  c.drawImage(T.bm,sx*5,(a-T.y)*5,sw*5,(z-a)*5,dx,dy+(a-sy)*ky,dw,(z-a)*ky); } }
+function ficheEn(c,e,R,avance=null){
+  const J=fiche.jeux[5], D=5, {k,px,py}=e; c.save(); c.beginPath(); c.rect(R[0],R[1],R[2]-R[0],R[3]-R[1]); c.clip(); c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
+  const gr=c.createLinearGradient(px-110,0,px,0); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.6)'); c.fillStyle=gr; c.fillRect(px-110,R[1],110,R[3]-R[1]);
+  c.fillStyle=FOND; c.fillRect(px,Math.max(R[1],py),R[2]-px,R[3]-Math.max(R[1],py));
+  if(!avance){ const a=clamp((R[1]-py)/k,0,HDOC_F), z=clamp((R[3]-py)/k,0,HDOC_F); if(z>a) copier(c,0,a,LARG,z-a,px,py+k*a,k*LARG,k*(z-a)); }
+  else BLOCS.forEach((b,i)=>{ const q=clamp(avance(i)); if(q<=0.003) return; c.globalAlpha=Math.min(1,q*1.6); const dx=(1-q)*150*L.unit, s=lerp(0.9,1,q);
+    const x=px+k*b[0]+dx, y=py+k*b[1], w=k*b[2], h=k*b[3]; copier(c,b[0],b[1],b[2],b[3],x+w*(1-s)/2,y+h*(1-s)/2,w*s,h*s); });
+  c.restore(); c.fillStyle='#212A25'; c.fillRect(px-1,Math.max(R[1],py),2,R[3]-Math.max(R[1],py));
+}
+// cadrage de la fiche dans la fenêtre B : à l'ouverture (k0), puis le lent zoom (k1) ; Z = avancée du zoom
+const zoomZ=(t)=>0.05*prog(t,T_POSEE,T.FICHE)+0.95*lisse5(prog(t,T.FICHE-0.2,T.FIN));
+function etatFiche(t){
+  const w=L.winB.w, h=L.winB.h, F=L.fiche, Z=zoomZ(t), k=Math.exp(lerp(Math.log(F.k0),Math.log(F.k1),Z));
+  if(!V) return {k,px:w-LARG*k,py:chromeB,sc:0,doc:'F',H:0};
+  const py0=h-F.bas0*F.k0, cy0=(chromeB-py0)/F.k0, cx=lerp(0,F.cx1,Z), cy=lerp(cy0,F.cy1,Z);
+  return {k,px:-cx*k,py:chromeB-cy*k,sc:0,doc:'F',H:0};
+}
+function fenetreB(c,t,s){
+  const w=L.winB.w, h=L.winB.h, sh=stripH(L.rowsB);
+  corps(c,w,h,{ombre:1}); c.save(); rr(c,0,0,w,h,L.rayon); c.clip();
+  c.fillStyle=COL.barre; c.fillRect(0,0,w,sh);
+  barreOutils(c,w,sh,{labuse:true});
+  const y0=chromeB, ch=h-y0; c.fillStyle=COL.page; c.fillRect(0,y0,w,ch);
+  const e=etatFiche(t);
+  // la photo aérienne du terrain (IGN), à gauche (16:9) ou en bandeau au-dessus de la fiche (vertical)
+  const aP=ease.out(prog(t,T_PHOTO[0],T_PHOTO[1]));
+  if(aP>0.003){ c.save(); c.globalAlpha=aP; const zx=V?w:e.px, zy0=y0, zy1=V?Math.max(y0,e.py):h; c.beginPath(); c.rect(0,zy0,zx,zy1-zy0); c.clip();
+    const sp=L.photo.s*(1+0.07*zoomZ(t)), cxp=zx/2, cyp=V?(zy0+(h-L.fiche.bas0*L.fiche.k0))/2:zy0+(h-zy0)/2-10;
+    c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high'; c.drawImage(PHOTO,cxp-960*sp,cyp-540*sp,1920*sp,1080*sp);
+    c.fillStyle='rgba(10,12,11,0.22)'; c.fillRect(0,zy0,zx,zy1-zy0);
+    if(!V){ // voile sous le titre, en bas à gauche (comme dans la vidéo 2)
+      let gr=c.createLinearGradient(0,h,0,h-ch*0.62); gr.addColorStop(0,'rgba(10,12,11,0.94)'); gr.addColorStop(0.45,'rgba(10,12,11,0.62)'); gr.addColorStop(1,'rgba(10,12,11,0)'); c.fillStyle=gr; c.fillRect(0,zy0,zx,zy1-zy0);
+      gr=c.createLinearGradient(0,0,zx*0.7,0); gr.addColorStop(0,'rgba(10,12,11,0.45)'); gr.addColorStop(1,'rgba(10,12,11,0)'); c.fillStyle=gr; c.fillRect(0,zy0,zx,zy1-zy0); }
+    c.font=`400 ${V?20:17}px Inter`; c.fillStyle='rgba(154,166,159,0.9)'; c.textBaseline='top'; c.textAlign=V?'right':'left'; c.fillText('Photos aériennes : IGN',V?zx-22:24,zy0+16);
+    c.restore(); }
+  // le logo, seul dans la petite fenêtre pendant l'aspiration ; il s'efface quand elle s'ouvre
+  // il garde sa taille à l'écran pendant que la fenêtre grandit (sa largeur suit 1/s), et s'efface sous la photo qui arrive
+  const aL=1-ease.inOut(prog(t,T_OUVRE_L+0.02,T_OUVRE_L+0.24));
+  if(aL>0.003){ c.save(); c.globalAlpha=aL; const lw=w*(V?0.42:0.26)*Math.min(1,SEED/Math.max(s,1e-3)), cy=y0+ch*0.44; oiseauEn(c,w/2,cy,lw,COL.vert,16*Math.sin(2*Math.PI*1.9*(t-T_ASPI))*(1-prog(t,T_OUVRE_L-0.3,T_OUVRE_L)));
+    c.font=`700 ${lw*0.36}px "Space Grotesk"`; c.letterSpacing=(0.06*lw*0.36)+'px'; c.textAlign='left'; c.textBaseline='alphabetic'; const a=c.measureText('LA').width, b=c.measureText('BUSE').width, x0=w/2-(a+b)/2;
+    c.fillStyle=COL.hi; c.fillText('LA',x0,cy+lw*0.62); c.fillStyle=COL.vert; c.fillText('BUSE',x0+a,cy+lw*0.62); c.letterSpacing='0px'; c.restore(); }
+  // la fiche
+  if(t>=T_ENTREE){ const R=[0,Math.max(y0,e.py),w,h];
+    if(t<T_POSEE) ficheEn(c,e,R,(i)=>ease.out5(prog(t,T_ENTREE+i*0.03,T_ENTREE+0.2+i*0.03))); else ficheEn(c,e,R);
+    // le cadre vert : il glisse de tuile en tuile ; celles qu'il a quittées restent marquées ; sur « Une seule fiche. » les six battent ensemble, puis s'effacent pendant le zoom
+    if(t>=T_CADRES){ c.save(); c.beginPath(); c.rect(R[0],R[1],R[2]-R[0],R[3]-R[1]); c.clip();
+      const tous=pouls(t,T.FICHE,0.1,0.45), part=1-ease.inOut(prog(t,T.FICHE+0.3,T.FICHE+1.0)), Q=s*DPR;
+      fiche.ind.forEach((r,i)=>{ const a=T_CADRES+(i+1)*PAS_CADRE; if(t>=a&&part>0) cadre(c,ecran(e,r),{alpha:(0.55+0.45*tous)*part,ep:2.6+2*tous,lueur:(10+20*tous)*Q,rayon:e.k*8.5,plein:0.07*tous,gonfle:1+2*tous}); });
+      const i=Math.floor((t-T_CADRES)/PAS_CADRE); if(i<6&&part>0){ const t0=T_CADRES+i*PAS_CADRE; let Rr=ecran(e,fiche.ind[i]); const q=ease.inOut(prog(t,t0,t0+0.13));
+        if(i>0&&q<1){ const A=ecran(e,fiche.ind[i-1]); Rr=Rr.map((v,n)=>lerp(A[n],v,q)); } const coup=pouls(t,t0+0.05,0.1,0.25), nait=i>0?1:clamp((t-t0)/0.1);
+        cadre(c,Rr,{alpha:nait,ep:4.5+1.5*coup,lueur:(24+12*coup)*Q,rayon:e.k*8.5,plein:0.05*coup,gonfle:3+2*coup}); }
+      c.restore(); }
+  }
+  c.restore(); contour(c,w,h,'rgba(74,222,128,0.42)',Math.max(1.5,1.5/s));             // la fenêtre LABUSE : un liseré vert
+  onglet(c,{x:14,y:L.stripTop+(L.rowH-L.tabH),w:Math.min(w-80,(V?300:250)),h:L.tabH,a:1},{labuse:true});
+  return e;
+}
+
+// ───────────── la scène à l'instant t (une pose de l'obturateur) ─────────────
+function scene(c,t){
+  c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.filter='none'; c.shadowColor='transparent';
+  c.fillStyle=COL.fond; c.fillRect(0,0,W,H);
+  const A=L.winA, cA={x:A.x+A.w/2,y:A.y+A.h/2};
+  // la caméra avance d'un rien sur le navigateur (0 → 8 s) ; le tremblement de « Avant. »
+  const zA=1+0.03*prog(t,0,T_ASPI), tr=tremble(t);                    // avancée lente et régulière dès la première image
+  const sx=tr*2.6*(Math.sin(2*Math.PI*9.7*t+0.4)*0.7+Math.sin(2*Math.PI*15.3*t+1.9)*0.3), sy=tr*1.8*(Math.sin(2*Math.PI*12.1*t+2.3)*0.7+Math.sin(2*Math.PI*7.3*t+0.8)*0.3);
+  // le repli du navigateur dans la fenêtre LABUSE (8,3 → 9,12 s)
+  const rq=ease.in(prog(t,T_REPLI[0],T_REPLI[1])), sA=zA*lerp(1,0.1,rq), ctr={x:lerp(cA.x,C.x,rq)+sx,y:lerp(cA.y,C.y,rq)+sy}, aA=1-ease.smooth(prog(t,T_REPLI[1]-0.3,T_REPLI[1]));
+  const vol=(i)=>T_ASPI+PAS_ASPI*i;                                   // l'onglet i quitte la barre
+  const versEcranA=(x,y,tt)=>{ const q=ease.in(prog(tt,T_REPLI[0],T_REPLI[1])), s=zA*lerp(1,0.1,q); const cx=lerp(cA.x,C.x,q)+sx, cy=lerp(cA.y,C.y,q)+sy; return [cx+(x-A.w/2)*s, cy+(y-A.h/2)*s, s]; };
+  let D=null;
+  if(aA>0.003){ c.save(); c.globalAlpha=aA; c.translate(ctr.x,ctr.y); c.scale(sA,sA); c.translate(-A.w/2,-A.h/2); D=fenetreA(c,t,{sansOnglets:(i)=>t>=vol(i)}); c.restore(); }
+  // la fenêtre LABUSE : petite pendant l'aspiration (elle palpite à chaque onglet reçu), puis elle s'ouvre (9,5 s)
+  if(t>=T_ASPI){
+    let s=SEED*ressort(t-T_ASPI,16,0.62)*(1+0.06*ease.inOut(prog(t,8.9,T_OUVRE_L))); for(let i=0;i<10;i++) s+=SEED*0.07*pouls(t,vol(i)+VOL,0.06,0.25);   // elle enfle à peine avant de s'ouvrir
+    if(t>=T_OUVRE_L) s=lerp(s,1,ressort(t-T_OUVRE_L,13,0.62));
+    if(s>0.004){ c.save(); c.translate(C.x,C.y); c.scale(s,s); c.translate(-L.winB.w/2,-L.winB.h/2); fenetreB(c,t,s); c.restore(); }
+    // un anneau vert à plat part de la fenêtre quand elle s'ouvre
+    { const q=prog(t,T_OUVRE_L,T_OUVRE_L+0.6); if(t>T_OUVRE_L&&q<1){ const e=ease.out(q); c.save(); c.globalAlpha=Math.pow(1-q,1.4); c.strokeStyle=COL.vert; c.lineWidth=lerp(4,1.4,e); c.beginPath(); c.arc(C.x,C.y,lerp(L.winB.w*SEED*0.62,L.winB.w*0.75,e),0,7); c.stroke(); c.restore(); } }
+    // les onglets aspirés : ils quittent la barre l'un après l'autre et filent, en accélérant, vers la fenêtre LABUSE
+    if(!D) D=null;
+    const Dg=disposition(T_ASPI-0.001);
+    Dg.tabs.forEach((o,n)=>{ const td=vol(o.i), u=prog(t,td,td+VOL); if(t<td||u>=1) return;
+      const [x0,y0,s0]=versEcranA(o.x+o.w/2,o.y+o.h/2,td), e=ease.in(u), sg=(o.i%2?1:-1);
+      const dx=C.x-x0, dy=C.y-y0, dist=Math.hypot(dx,dy)||1, nx=-dy/dist*sg, ny=dx/dist*sg;
+      const cx=x0+dx*0.3+nx*dist*0.22, cy=y0+dy*0.3+ny*dist*0.22;
+      const X=(1-e)*(1-e)*x0+2*(1-e)*e*cx+e*e*C.x, Y=(1-e)*(1-e)*y0+2*(1-e)*e*cy+e*e*C.y, sc=s0*lerp(1,0.1,e)*(1+0.28*Math.sin(Math.PI*clamp(u/0.45)));   // l'onglet se soulève (il grossit un instant) puis rétrécit en filant
+      c.save(); c.globalAlpha=1-ease.smooth(prog(u,0.7,1)); c.translate(X,Y); c.rotate(o.rot+sg*0.35*e); c.scale(sc,sc);
+      onglet(c,{x:-o.w/2,y:-o.h/2,w:o.w,h:o.h,a:Math.max(o.a,0.35),ombre:true,sc},{nom:NOMS[o.i],init:INIT[o.i]}); c.restore(); });
+  }
+}
+
+// ───────────── flou de mouvement : moyenne de plusieurs poses de l'obturateur (la scène n'est fonction que du temps) ─────────────
+const OBT=0.5/30;                                                    // obturateur à 180°
+const POSES=(t)=>t<OUVRE[0]-0.02?1:t<T.AVANT?3:t<T_ASPI-0.02?1:t<T_POSEE+0.15?10:t<T_CADRES-0.05?2:t<T.FICHE+0.3?8:1;
+function filmer(t){
+  const K=window.KFORCE||POSES(t); if(K===1){ scene(g,t); return; }
+  g.setTransform(1,0,0,1,0,0);
+  for(let j=0;j<K;j++){ scene(G,t-OBT*(j/(K-1))+OBT/2); G.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1/(j+1); g.drawImage(tmp,0,0); }
+  g.globalAlpha=1;
+}
+
+// ───────────── les textes ─────────────
+const TITRES=[[$('t0'),T.UN,T.DIX-0.2],[$('t1'),T.DIX,T.AVANT-0.2],[$('t2'),T.AVANT,T.MAINT-0.2],[$('t3'),T.MAINT,T.FICHE-0.2],[$('t4'),T.FICHE,null]];
+function placerTitres(){
+  const F=L.titre.F; const m=document.createElement('canvas').getContext('2d'); m.font=`700 ${F}px "Space Grotesk"`;
+  const mt=m.measureText('H'), asc=mt.fontBoundingBoxAscent, desc=mt.fontBoundingBoxDescent; CAP=mt.actualBoundingBoxAscent;
+  const base=(F-(asc+desc))/2+asc;                                     // position de la ligne de base dans une ligne de hauteur F (line-height 1)
+  for(const [el] of TITRES){ el.style.fontSize=F+'px'; const n=el.innerHTML.includes('<br>')?2:1;
+    // 16:9 : dernière ligne de base fixe (en bas à gauche) ; vertical : première ligne de base fixe (en haut)
+    el._x=L.titre.x; el._y=L.titre.haut?L.titre.base-base:L.titre.base-base-(n-1)*F; el.style.transformOrigin=`0px ${base+(n-1)*F}px`; }
+  return {cap:CAP, larg:TITRES.map(([el])=>el.getBoundingClientRect().width)};
+}
+
+window.pret=(async()=>{
+  await Promise.all(['700 100px "Space Grotesk"','600 40px "Space Grotesk"','500 30px Inter','600 40px Inter','400 20px Inter','500 30px "JetBrains Mono"','700 30px "JetBrains Mono"'].map(f=>document.fonts.load(f)));
+  await document.fonts.ready;
+  [PHOTO]=await Promise.all([image('/v6/data/carte.png'),chargerFiche()]); fiche.jeux[3]=fiche.jeux[5]; await trancher();
+  // mise en route : chaque tranche et la photo sont dessinées une fois sur les deux canevas (téléversement fait avant la première image)
+  for(const c of [g,G]){ c.setTransform(1,0,0,1,0,0); for(const T of TR) c.drawImage(T.bm,0,0,LARG*5,T.h*5,0,0,200,200); c.drawImage(PHOTO,0,0,200,200); c.clearRect(0,0,cv.width,cv.height); }
+  OISEAU=new Path2D(oiseau(0));
+  g.font=fontTab(); NAT=NOMS.map(n=>L.padL+L.pastD+L.gap+g.measureText(n).width+L.gap2+L.closeW+L.padR);
+  const P=placerTitres();
+  console.log(`[v6] ${W}×${H} : capitale des titres ${P.cap.toFixed(1)} px (corps ${L.titre.F}) ; largeurs ${P.larg.map(Math.round).join(', ')} ; onglets ouverts à ${OUVRE.join(', ')} s ; largeurs naturelles ${NAT.map(Math.round).join(', ')}`);
+})();
+
+window.render=(t)=>{
+  filmer(t);
+  // garde-fou : le fond est peint en premier ; si le coin est transparent, l'image a été vidée en route → on la refait
+  for(let n=0;n<4&&g.getImageData(1,1,1,1).data[3]<255;n++){ console.log('[v6] image refaite à t = '+t.toFixed(3)); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height); filmer(t); }
+  for(const [el,t0,so] of TITRES) claque(el,t,t0,{de:1.5,sortie:so,dureeSortie:0.16});
+};
+</script></body></html>
