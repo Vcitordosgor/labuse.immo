@@ -1,0 +1,256 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Clip rdv 3 « Tout ce que contient LABUSE » — 1920×1080, 30 i/s, muet. Tout est fonction du numéro d'image.
+   Un seul plan continu sur l'île : (1) les couches défilent sur l'île entière, avec le fil des noms et le numéro de la couche dans le panneau (sur 59) ;
+   (2) la buse traverse l'île, efface la dernière couche dans son sillage (la carte sombre de l'application apparaît) et, en passant sur Saint-Paul,
+   allume le point de la parcelle 97415000EY1231 ; les parcelles s'allument sur toute l'île, compteur jusqu'à 434 582 ;
+   (3) le compteur glisse à sa place dans le tableau des six chiffres de labuse.immo, les cinq autres défilent puis se posent ensemble ; l'île reste en filigrane.
+   Matière reprise : v4/scenes/couches3.html (rafale : images derive/rafale, fil, compteur, titre « claque »), promo/scenes/s3-fin.html (points, compteur, clignotement),
+   promo/data/app-carte/ile.png (même capture, au pixel près, que le fond de la rafale v4/app3/ile-00-sombre.png : le raccord est exact). */
+#monde{position:absolute;inset:0}
+#c{position:absolute;left:0;top:0}
+#ombreR{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,11,.60) 0,rgba(10,12,11,0) 38%),linear-gradient(0deg,rgba(10,12,11,.58) 0,rgba(10,12,11,0) 32%)}
+#txt{position:absolute;left:0;top:0}
+#fil{position:absolute;left:112px;top:700px;width:1400px;height:330px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 91%,transparent 100%);mask-image:linear-gradient(90deg,#000 91%,transparent 100%);opacity:0}
+#fil .l{position:absolute;left:32px;top:0;height:60px;font:500 46px/60px 'JetBrains Mono';letter-spacing:0;white-space:pre;color:#E8EFEA;transform-origin:0 50%;text-shadow:0 0 16px rgba(10,12,11,.95),0 0 5px rgba(10,12,11,.9);display:none}
+#puce{position:absolute;left:0;top:224px;width:12px;height:40px;background:var(--mint)}
+#cpt{position:absolute;right:84px;top:782px;font:700 212px/1 'Space Grotesk';letter-spacing:-.02em;color:var(--hi);white-space:nowrap;text-shadow:0 0 44px rgba(10,12,11,.85),0 0 10px rgba(10,12,11,.6);opacity:0}
+#cpt span{display:inline-block;width:.615em;text-align:center}
+#cpt b{font:700 76px/1 'Space Grotesk';letter-spacing:0;color:var(--mint);margin-left:14px}
+#oiseaux{position:absolute;left:0;top:0}
+/* les six chiffres : nombre en Space Grotesk 700 (#E8EFEA), libellé en Inter 600 vert */
+.fig{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;white-space:nowrap}
+.fig .n{font:700 148px/.86 'Space Grotesk';letter-spacing:-.02em;color:#E8EFEA;white-space:nowrap;text-shadow:0 0 40px rgba(10,12,11,.7);transform-origin:0 60%}
+.fig .n i{display:inline-block;width:.615em;text-align:center;font-style:normal}.fig .n u{display:inline-block;width:.2em;text-decoration:none}
+.fig .n em{font-style:normal;color:var(--mint);margin-left:.14em}
+.fig .lb{margin:20px 0 0 6px;font:600 46px/1.1 'Inter';letter-spacing:.002em;color:var(--mint);white-space:nowrap}
+#f1 .la{position:absolute;left:10px;font:700 83.6px/1 'Space Grotesk';letter-spacing:-.03em;color:var(--mint);white-space:nowrap;text-shadow:0 0 60px rgba(24,25,24,.9)}
+#f1 .lb{position:absolute;left:6px}
+</style></head><body>
+<div id="monde">
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="ombreR"></div>
+<canvas id="txt" width="1920" height="1080"></canvas>
+<div id="fil"><div id="puce"></div></div>
+<div id="cpt"></div>
+<div class="fig" id="f1"><div class="n"></div><div class="la">parcelle</div><div class="lb">parcelles couvertes</div></div>
+</div>
+<div class="fig" id="f2"><div class="n"></div><div class="lb">données publiques</div></div>
+<div class="fig" id="f3"><div class="n"></div><div class="lb">sources de données</div></div>
+<div class="fig" id="f4"><div class="n"></div><div class="lb">couches cartographiques</div></div>
+<div class="fig" id="f5"><div class="n"></div><div class="lb">outils fonciers</div></div>
+<div class="fig" id="f6"><div class="n"></div><div class="lb">communes</div></div>
+<canvas id="oiseaux" width="1920" height="1080"></canvas>
+<svg width="0" height="0" style="position:absolute"><defs><filter id="roule" x="-10%" y="-70%" width="120%" height="240%" color-interpolation-filters="sRGB"><feGaussianBlur id="rouleFlou" stdDeviation="0 0"/></filter></defs></svg>
+<script type="module">
+import {clamp,lerp,prog,ease,oiseau} from '/lib/anim.js';
+import {ile,charger as chargerIle} from '/lib/ile.js';
+import {semerPlat} from '/lib/points.js';
+const $=(i)=>document.getElementById(i); const TAU=Math.PI*2;
+const g=$('c').getContext('2d'), gt=$('txt').getContext('2d'), go=$('oiseaux').getContext('2d');
+const MER='rgb(24,25,24)', FOND='#0A0C0B', VERT='#4ADE80';
+
+// ——— le découpage, en images (30 i/s) ———
+const NIMG=870;                                   // 29,0 s ; les 60 dernières images sont la copie exacte de l'image 809 (faite au montage)
+const F_TITRE=9, F_TITRE_OUT=[54,62];             // « Toute l'île, couche par couche. » : claque à 0,30 s, plein jusqu'à 1,80 s
+const FL0=62, PASL=37, XF=9;                      // première couche à l'image 62 ; une couche toutes les 37 images (1,23 s) ; fondu enchaîné de 9 images
+const COUCHES=['08','10','13','20','21','25','26','30','45','48','56','57'];   // douze couches, dans l'ordre du panneau de l'application (numéro = rang dans le panneau, sur 59)
+const NL=COUCHES.length, FTR=FL0+PASL*NL;         // 506 : la dernière couche reste, la buse arrive
+const GL=[508,546];                               // la caméra glisse du cadre de la rafale au cadre de la vidéo 2 (île à droite)
+const BU=[506,546,576];                           // la buse : entre à droite, passe sur le terrain à l'image 546, sort en haut à gauche
+const FP=546, FSUITE=FP+33, FPLEIN=687;           // le point du terrain seul deux temps (1,1 s), puis les parcelles ; l'île pleine à l'image 687 (22,9 s)
+const FFIG=723, GL1=[723,749], GL2=[723,771], FDIM=[723,750];      // le compteur glisse dans le tableau ; l'île revient au centre et passe en filigrane
+const ENT=[741,746,751,756,761], FLOCK=789;       // les cinq autres chiffres entrent un à un, défilent, et se posent ENSEMBLE à l'image 783
+window.DUR=NIMG/30;
+
+// ——— la carte : capture de l'application (1950×1400, Web Mercator), repère « pixel de la capture » ———
+const KR=1080/1400, PC={u:1090,v:700};            // rafale : l'île en pleine hauteur, centrée (derive/rafale : x0 = 208)
+const TERRAIN={x:-26934.13,y:11081.21};           // 97415000EY1231 (promo/lib/cadre.js)
+const NCAM0={x:-550,y:0,cx:1410,cy:540,s:790/57000};   // le cadre de l'île dans la vidéo 2 (promo/lib/s-commun.js)
+const DEMI=20037508.342789244, MX=DEMI/180, KLON=Math.cos(21.13*Math.PI/180)*111320, KLAT=110540;
+let A={};                                          // ax, ay (px de capture par mètre), uT, vT (le terrain dans la capture)
+const vRaf=(z)=>({k:KR*z, ox:960+(208-960)*z, oy:540-540*z});
+const zRaf=(f)=>1+0.04*clamp(f/FTR);
+const vS3=(kk)=>{ const k=NCAM0.s/A.ax*kk, nx=NCAM0.cx+(TERRAIN.x-NCAM0.x)*NCAM0.s, ny=NCAM0.cy-(TERRAIN.y-NCAM0.y)*NCAM0.s;
+  const tx=1410+(nx-1410)*kk, ty=540+(ny-540)*kk; return {k, ox:tx-A.uT*k, oy:ty-A.vT*k}; };
+const vFin=()=>vRaf(1.0);
+const mix=(V1,V2,e)=>{ const k=Math.exp(lerp(Math.log(V1.k),Math.log(V2.k),e)); const sx=lerp(V1.ox+PC.u*V1.k,V2.ox+PC.u*V2.k,e), sy=lerp(V1.oy+PC.v*V1.k,V2.oy+PC.v*V2.k,e); return {k,ox:sx-PC.u*k,oy:sy-PC.v*k}; };
+const kkPoints=(f)=>f<FPLEIN?lerp(0.975,1,ease.inOut(prog(f,FP-10,FPLEIN))):1+0.008*prog(f,FPLEIN,FFIG);    // la caméra avance à peine pendant que les points s'allument
+function vue(f){
+  if(f<GL[0]) return vRaf(zRaf(f));
+  if(f<FFIG){ const V=vS3(kkPoints(f)); return f<GL[1]?mix(vRaf(zRaf(f)),V,ease.inOut(prog(f,GL[0],GL[1]))):V; }
+  return mix(vS3(kkPoints(f)),vFin(),ease.inOut(prog(f,GL2[0],GL2[1])));
+}
+const ecran=(V,u,v)=>[V.ox+u*V.k, V.oy+v*V.k];
+const projP=(V)=>({OX:V.ox+V.k*A.uT-V.k*A.ax*TERRAIN.x, OY:V.oy+V.k*A.vT+V.k*A.ay*TERRAIN.y, sx:V.k*A.ax, sy:V.k*A.ay});
+const raf=(img,V,alpha=1)=>{ if(alpha<=0.002) return; g.globalAlpha=alpha; g.drawImage(img, V.ox-208/KR*V.k, V.oy, 1920/KR*V.k, 1080/KR*V.k); g.globalAlpha=1; };
+const carte=(V)=>g.drawImage(IM.ile, V.ox, V.oy, 1950*V.k, 1400*V.k);
+
+// ——— outils de la vidéo 2 (promo/lib/s-commun.js), inchangés ———
+const pouls=(t,t0,montee=0.1,retombee=0.4)=>{ const u=t-t0; if(u<=0) return 0; if(u<montee) return ease.smooth(u/montee); return Math.pow(clamp(1-(u-montee)/retombee),2); };
+const chute=(t,t0,duree=0.25,p=2)=>{ const u=t-t0, a=1/30; if(u<0) return 0; if(u<a) return 0.5+0.5*u/a; return Math.pow(clamp(1-(u-a)/Math.max(duree,0.2)),p); };
+function clignote(t,instants,{enfle=0.5,creux=0.5}={}){ let b=0,d=0; instants.forEach((t0,i)=>{ b=Math.max(b,pouls(t,t0,0.12,0.4)); if(i&&t<t0) d=Math.max(d,ease.smooth(prog(t,t0-0.22,t0-0.04))); }); return {k:1+enfle*b,a:1-creux*d}; }
+function anneau(x,y,t,t0,{r0=14,r1=90,duree=0.6,ep=3,ep1=1.2}={}){ const q=prog(t,t0,t0+duree); if(t<t0||q>=1) return; const e=ease.out(q);
+  g.save(); g.globalAlpha=Math.pow(1-q,1.4); g.strokeStyle=VERT; g.lineWidth=lerp(ep,ep1,e); g.beginPath(); g.arc(x,y,lerp(r0,r1,e),0,7); g.stroke(); g.restore(); }
+function point(x,y,r,a=1){ if(a<=0.003||r<=0.2) return; g.save(); g.globalAlpha=Math.min(1,a); g.fillStyle=VERT; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); g.restore(); }
+const secousse=(t,t0,amp=12,n=5)=>{ amp*=0.45; const u=(t-t0)*30; if(u<0||u>=n+2) return [0,0]; const e=Math.pow(1-u/(n+2),1.5); return [amp*e*Math.sin(u*1.7+0.6),0.6*amp*e*Math.sin(u*2.1+2.0)]; };
+const fr=(n)=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+function cases(el,texte,suffixe=''){ const k=texte+'|'+suffixe; if(el.dataset.t===k) return; el.dataset.t=k;
+  el.innerHTML=[...texte].map(c=>/\d/.test(c)?`<i>${c}</i>`:`<u>${c===' '?'':c}</u>`).join('')+(suffixe?`<em>${suffixe}</em>`:''); }
+
+// ——— les parcelles (promo/scenes/s3-fin.html) : tirage reproductible, le terrain en tête ———
+const TOTAL=434582, GRAINE=974, TEMPS=0.55, T_POINTS=FP/30, T_SUITE=FSUITE/30, T_PLEIN=FPLEIN/30, AVANT=120000, MONTEE=T_PLEIN-T_SUITE;
+const hasard=(i)=>{ let x=(i+1)*0x9E3779B1^(GRAINE*0x85EBCA6B); x=Math.imul(x^(x>>>16),0x7FEB352D); x=Math.imul(x^(x>>>15),0x846CA68B); x^=x>>>16; return (x>>>0)/4294967296; };
+let iTerrain=-1, TN=null;
+function naissances(){ const N=ile.N; TN=new Float32Array(N); let a=GRAINE; const alea=()=>{ a|=0; a=a+0x6D2B79F5|0; let x=Math.imul(a^a>>>15,1|a); x=x+Math.imul(x^x>>>7,61|x)^x; return ((x^x>>>14)>>>0)/4294967296; };
+  TN[0]=T_POINTS; const ts=new Float32Array(AVANT-1), k=MONTEE/Math.log(AVANT/2);
+  for(let r=2;r<=AVANT;r++){ const u=k*Math.log(r/2); ts[r-2]=r<=20?u:clamp(u+0.07*(2*alea()-1),0,MONTEE-0.034); }
+  ts.sort(); for(let r=2;r<=AVANT;r++) TN[r-1]=T_SUITE+ts[r-2]; for(let j=AVANT;j<N;j++) TN[j]=T_PLEIN; }
+const borne=(v)=>{ let a=0,b=ile.N; while(a<b){ const m=(a+b)>>1; if(TN[m]<=v) a=m+1; else b=m; } return a; };
+const compte=(t)=>{ if(!TN||t<T_POINTS-1e-6) return 0; if(t>=T_PLEIN-1e-6) return ile.N; return borne(t); };
+const R_POINT=13, NB_ANNEAUX=20, POSE_PT=0.3, PULS=[T_POINTS,T_POINTS+TEMPS,T_SUITE];
+const RAYONS=[13,8.6,5.6,3.6,2.2,1.36,1.05];
+const rayonDuNombre=(n)=>{ const lgN=Math.log10(ile.N), x=Math.log10(Math.max(1,n)); if(x>=5) return RAYONS[5]*Math.pow(RAYONS[6]/RAYONS[5],clamp((x-5)/(lgN-5))); const i=Math.floor(x); return RAYONS[i]*Math.pow(RAYONS[i+1]/RAYONS[i],x-i); };
+
+// ——— chargement ———
+const IM={}; let NOMS=[], NUM=[];
+const image=(src)=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src;});
+window.pret=(async()=>{
+  await Promise.all(['700 100px "Space Grotesk"','500 30px "JetBrains Mono"','600 46px "Inter"'].map(f=>document.fonts.load(f)));
+  const meta=await (await fetch('/data/ile.json')).json(); IM.ile=await image('/data/ile.png');
+  const [xmin,ymin,xmax,ymax]=meta.bbox3857, W=1950, H=1400;
+  const lonT=55.53+TERRAIN.x/KLON, latT=-21.13+TERRAIN.y/KLAT, phi=latT*Math.PI/180;
+  const XT=lonT*MX, YT=Math.log(Math.tan(Math.PI/4+phi/2))*DEMI/Math.PI, dXdx=MX/KLON, dYdy=MX/Math.cos(phi)/KLAT;
+  A={ax:dXdx*W/(xmax-xmin), ay:dYdy*H/(ymax-ymin), uT:(XT-xmin)*W/(xmax-xmin), vT:(ymax-YT)*H/(ymax-ymin)};
+  IM.fond=await image('/data/rafale/00.png'); IM.L=[]; for(const nn of COUCHES) IM.L.push(await image(`/data/rafale/${nn}.png`));
+  const typo=(s)=>s.replace(/'/g,'’').replace(/ (—|&|\/) /g,' $1 ');
+  const C=await (await fetch('/data/couches.json')).json(); if(C.length!==59) throw new Error('couches.json : '+C.length+' couches');
+  NUM=COUCHES.map(Number); NOMS=NUM.map(n=>typo(C[n-1].nom));
+  NOMS.forEach(nom=>{ const l=document.createElement('div'); l.className='l'; l.textContent=nom; $('fil').appendChild(l); });
+  const buf=await (await fetch('/data/parcelles.bin')).arrayBuffer(); const dv=new DataView(buf), n=buf.byteLength/13; let best=1e18;
+  for(let i=0;i<n;i++){ const d=Math.hypot(dv.getFloat32(i*13,true)-TERRAIN.x,dv.getFloat32(i*13+4,true)-TERRAIN.y); if(d<best){best=d;iTerrain=i;} }
+  await chargerIle({cle:(x,y,i)=>i===iTerrain?-1:hasard(i)}); naissances();
+  // le tableau : chaque colonne aussi large que son chiffre ou son libellé le plus long (valeurs finales), les deux espaces entre colonnes égaux, marges de 112 px
+  for(let k=1;k<6;k++){ const F=FIGS[k]; cases($('f'+(k+1)).querySelector('.n'),F.dec?F.v.toFixed(1).replace('.',','):String(F.v),F.suf||''); }
+  cases($('f1').querySelector('.n'),fr(TOTAL));
+  const larg=(el)=>Math.max(...[...el.children].filter(c=>!c.classList.contains('la')).map(c=>c.scrollWidth));
+  const LC=[0,1,2].map(c=>Math.max(...POS.map((p,k)=>p[0]===c?larg($('f'+(k+1))):0))), esp=(1696-LC[0]-LC[1]-LC[2])/2;
+  GX=[112,112+LC[0]+esp,112+LC[0]+LC[1]+2*esp].map(Math.round);
+  for(let k=0;k<6;k++) $('f'+(k+1)).querySelector('.n').dataset.t='';
+  console.log('[rdv3] colonnes',LC.join(' '),'espace',esp.toFixed(1),'GX',GX.join(' '));
+  console.log('[rdv3] parcelles',ile.N,'terrain',iTerrain,'capture',JSON.stringify(A),'couches',NOMS.join(' | '));
+})();
+
+// ——— le titre (comme claque() de la vidéo 4 : il arrive 40 % plus gros et se pose en sept images, depuis son coin bas-gauche) ———
+const claque=(um,tenue)=>1+0.40*(1-ease.outExpo(clamp(um/0.24)))+0.008*clamp((um-0.24)/(tenue-0.24));
+function titre(f){
+  gt.setTransform(1,0,0,1,0,0); gt.clearRect(0,0,1920,1080); if(f<F_TITRE||f>=F_TITRE_OUT[1]) return;
+  const um=(f-F_TITRE)/30, sort=ease.inOut(prog(f,F_TITRE_OUT[0],F_TITRE_OUT[1])), s=claque(um,(F_TITRE_OUT[0]-F_TITRE)/30);
+  gt.setTransform(s,0,0,s,112-112*s-26*sort,880-880*s); gt.globalAlpha=clamp(um/0.07)*(1-sort);
+  gt.font='700 126px "Space Grotesk"'; gt.letterSpacing='-1.5px'; gt.textBaseline='alphabetic'; gt.shadowColor='rgba(10,12,11,.75)'; gt.shadowBlur=36;
+  const L=['Toute l’île,','couche par couche']; gt.fillStyle='#E8EFEA'; gt.fillText(L[0],112,880-128); gt.fillText(L[1],112,880);
+  const w=gt.measureText(L[1]).width; gt.fillStyle=VERT; gt.fillText('.',112+w,880); gt.shadowBlur=0; gt.globalAlpha=1;
+}
+
+// ——— la buse : elle plane au-dessus de l'île (même oiseau que les signatures) ———
+let BP=null;
+function cheminBuse(){ if(BP) return BP; const T=[A.uT,A.vT], P0=[2750,980], P3=[A.uT-2050,A.vT-1050];
+  const d=[P3[0]-P0[0],P3[1]-P0[1]], L=Math.hypot(...d), v=60, mT=[d[0]/L*v,d[1]/L*v];          // vitesse au passage sur le terrain : 60 px de capture par image
+  BP={P0,T,P3,mA0:[(T[0]-P0[0])*1.0,(T[1]-P0[1])*1.0-260],mA1:[mT[0]*(BU[1]-BU[0]),mT[1]*(BU[1]-BU[0])],mB0:[mT[0]*(BU[2]-BU[1]),mT[1]*(BU[2]-BU[1])],mB1:[(P3[0]-T[0])*1.3,(P3[1]-T[1])*1.3]}; return BP; }
+const herm=(p0,m0,p1,m1,s)=>{ const s2=s*s,s3=s2*s, h00=2*s3-3*s2+1,h10=s3-2*s2+s,h01=-2*s3+3*s2,h11=s3-s2; return [h00*p0[0]+h10*m0[0]+h01*p1[0]+h11*m1[0], h00*p0[1]+h10*m0[1]+h01*p1[1]+h11*m1[1]]; };
+const buseMonde=(f)=>{ const B=cheminBuse(); if(f<BU[1]) return herm(B.P0,B.mA0,B.T,B.mA1,(f-BU[0])/(BU[1]-BU[0])); return herm(B.T,B.mB0,B.P3,B.mB1,(f-BU[1])/(BU[2]-BU[1])); };
+const buseEcran=(f)=>{ const [u,v]=buseMonde(f); return ecran(vue(f),u,v); };
+const LARG_BUSE=200;
+function buse(f){
+  go.setTransform(1,0,0,1,0,0); go.globalCompositeOperation='source-over'; go.globalAlpha=1; go.clearRect(0,0,1920,1080);
+  if(f<BU[0]-1||f>BU[2]+1) return; go.fillStyle=VERT; go.globalCompositeOperation='lighter'; const K=10;
+  for(let i=0;i<K;i++){ const ff=f-(i/(K-1))*0.5; if(ff<BU[0]||ff>BU[2]) continue; const [x,y]=buseEcran(ff), t=ff/30;
+    const a=16*Math.sin(TAU*1.7*t)-4, sc=LARG_BUSE/240; go.setTransform(sc,0,0,sc,x-120*sc,y-30*sc); go.globalAlpha=1/K; go.fill(new Path2D(oiseau(a))); }
+  go.setTransform(1,0,0,1,0,0); go.globalCompositeOperation='source-over'; go.globalAlpha=1;
+}
+// le sillage : derrière la buse, la couche s'efface et la carte sombre de l'application apparaît (bord adouci sur 200 px, perpendiculaire à son vol)
+const tmp=document.createElement('canvas'); tmp.width=1920; tmp.height=1080; const gtmp=tmp.getContext('2d');
+function sillage(f,V){
+  if(f<BU[0]) return 0; if(f>=BU[2]) return 1;
+  const [x,y]=buseEcran(f), [x2,y2]=buseEcran(Math.min(f+0.5,BU[2])), [x1,y1]=buseEcran(Math.max(f-0.5,BU[0])); let dx=x2-x1, dy=y2-y1; const L=Math.hypot(dx,dy)||1; dx/=L; dy/=L;
+  gtmp.setTransform(1,0,0,1,0,0); gtmp.globalCompositeOperation='source-over'; gtmp.globalAlpha=1; gtmp.fillStyle=MER; gtmp.fillRect(0,0,1920,1080);
+  gtmp.drawImage(IM.ile, V.ox, V.oy, 1950*V.k, 1400*V.k);
+  const gr=gtmp.createLinearGradient(x-dx*10,y-dy*10,x-dx*210,y-dy*210); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'#000');
+  gtmp.globalCompositeOperation='destination-in'; gtmp.fillStyle=gr; gtmp.fillRect(0,0,1920,1080); gtmp.globalCompositeOperation='source-over';
+  g.drawImage(tmp,0,0); return 0.5;
+}
+
+// ——— la rafale : fil des noms et compteur (v4/scenes/couches3.html) ———
+const lignes=()=>[...document.querySelectorAll('#fil .l')];
+function etatRafale(f){ if(f<FL0) return {i:-1,a:0}; const i=Math.min(NL-1,Math.floor((f-FL0)/PASL)), j=f-(FL0+PASL*i); return {i, a:ease.smooth(clamp((j+1)/(XF+1)))}; }
+function filEtCompteur(f){
+  const {i,a}=etatRafale(f), sortie=prog(f,FTR,FTR+8);
+  const p=i<0?-2:(i-1)+a;
+  lignes().forEach((l,k)=>{ const age=p-k, vis=age>-1&&age<3.7; l.style.display=vis?'block':'none'; if(!vis) return;
+    const y=age<=0?214-age*60:age<=1?214-52*age:214-52-(age-1)*46, ec=lerp(1,0.74,clamp(age)), plein=Math.abs(age)<0.5;
+    l.style.transform=`translateY(${y.toFixed(2)}px) scale(${ec.toFixed(4)})`;
+    l.style.opacity=age<0?Math.pow(clamp(1+age),2):age<=1?lerp(1,0.64,age):clamp(0.64-0.215*(age-1)); l.style.color=plein?'#E8EFEA':'#B4BFB8'; });
+  $('fil').style.opacity=i<0?0:(i===0?a:1)*(1-sortie);
+  const n=i<0?NUM[0]:i===0?NUM[0]:Math.round(lerp(NUM[i-1],NUM[i],a));
+  const html=String(n).split('').map(c=>`<span>${c}</span>`).join('')+'<b>/59</b>'; if($('cpt').innerHTML!==html) $('cpt').innerHTML=html;
+  $('cpt').style.opacity=i<0?0:(i===0?a:1)*(1-sortie);
+  $('ombreR').style.opacity=1-ease.inOut(prog(f,FTR,FTR+14));
+}
+
+// ——— les six chiffres ———
+let GX=[112,760,1340]; const GY=[262,628];
+const FIGS=[null,{v:2.6,dec:1,suf:'M+'},{v:99},{v:59},{v:16},{v:24}];
+const POS=[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]];
+const S_CPT=216/148;
+function chiffres(f,t,n,plein){
+  // le compteur des parcelles (f1) : à la place de celui de la vidéo 2 (en bas à gauche, 216 px), puis il glisse dans la première case du tableau
+  const e=ease.inOut(prog(f,GL1[0],GL1[1]));
+  if(f>=FP){ cases($('f1').querySelector('.n'),fr(plein?TOTAL:(n<=1000?n:Math.round(n*TOTAL/ile.N)))); $('f1').querySelector('.la').textContent=plein?'parcelles.':(n>1?'parcelles':'parcelle'); }
+  const verrou=chute(t,T_PLEIN,0.4,2), pose=ease.out(prog(t,T_PLEIN,T_PLEIN+0.14));
+  const sP=S_CPT*lerp(0.93,1,pose)*(1+0.03*verrou), Hb=313.8/S_CPT;          // hauteur du bloc (nombre + « parcelles. ») à l'échelle 1
+  const yP=984-Hb*sP, sc=lerp(sP,1,e), x=lerp(104,GX[0],e), y=lerp(yP,GY[0],e);
+  const lockS=1+0.035*chute(t,FLOCK/30,0.28,2);
+  const f1=$('f1'); f1.style.opacity=ease.out(prog(f,FP,FP+7)); f1.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${sc.toFixed(5)})`;
+  const num=f1.querySelector('.n'); num.style.transform=`scale(${lockS.toFixed(4)})`;
+  num.style.color=f<FFIG?(plein?'#F4FBF6':'#CFEFDB'):'#E8EFEA';
+  f1.querySelector('.la').style.top=(148*0.86+6/S_CPT)+'px'; f1.querySelector('.lb').style.top=(148*0.86)+'px';      // + sa marge haute de 20 px, comme les autres cases
+  f1.querySelector('.la').style.opacity=1-ease.smooth(prog(f,GL1[0],GL1[0]+10)); f1.querySelector('.lb').style.opacity=ease.smooth(prog(f,GL1[0]+12,GL1[1]+2));      // pas de chevauchement des deux libellés
+  // le compteur file à la verticale quand il roule vite (vidéo 2)
+  const nAvant=compte(t-1/30), vitesse=n>0&&!plein?clamp(((n-nAvant)/Math.max(n,1)-0.012)/0.05):0, file=11*vitesse*(n>20?1:0);
+  $('rouleFlou').setAttribute('stdDeviation','0 '+file.toFixed(1)); num.style.filter=file>0.3?'url(#roule)':'none';
+  // les cinq autres : ils entrent un à un, leurs chiffres défilent, et tous se posent ensemble à FLOCK
+  for(let k=1;k<6;k++){ const F=FIGS[k], el=$('f'+(k+1)), e0=ENT[k-1], q=prog(f,e0,e0+9), [cx,cy]=POS[k];
+    el.style.opacity=ease.out(q); el.style.transform=`translate(${GX[cx]}px,${(GY[cy]+26*(1-ease.out(q))).toFixed(2)}px)`;
+    const r=f>=FLOCK?1:ease.out(prog(f,e0,FLOCK)), v=F.v*r, nn=el.querySelector('.n');
+    cases(nn,F.dec?(Math.floor(v*10+1e-6)/10).toFixed(1).replace('.',','):String(Math.round(v)),F.suf||'');
+    nn.style.transform=`scale(${lockS.toFixed(4)})`; }
+}
+
+window.render=(t)=>{
+  const f=Math.round(t*30*1000)/1000, V=vue(f);
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.filter='none'; g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  g.fillStyle=MER; g.fillRect(0,0,1920,1080);
+  // ── la carte : couches, puis carte sombre de l'application
+  if(f<BU[2]){
+    const {i,a}=etatRafale(f);
+    if(i<0) raf(IM.fond,V); else { raf(i===0?IM.fond:IM.L[i-1],V); raf(IM.L[i],V,a); }
+    sillage(f,V);
+  } else carte(V);
+  // ── les parcelles
+  const n=compte(t), plein=n>=ile.N, lg=n>0?Math.log10(n):0;
+  if(n>0){ const kv=V.k/vS3(1).k, Rn=rayonDuNombre(n)*Math.max(1,kv), jVieux=borne(t-POSE_PT), P=projP(V);
+    const ecr=(j)=>{ const i=ile.ordre[j]; return [P.OX+ile.X[i]*P.sx, P.OY-ile.Y[i]*P.sy]; };
+    const gros=(j)=>1+((j<5?0.25:j<20?0.1:0))*(1-clamp((lg-1.5)/2));
+    const pop=(j)=>{ const a=t-TN[j]; if(a>=POSE_PT) return 1; const e=1-a/POSE_PT; return (1+0.5*e*e)*(j<100?ease.out(clamp((a+0.02)/0.09)):1); };
+    for(let j=Math.min(n,NB_ANNEAUX)-1;j>=1;j--){ const [x,y]=ecr(j); anneau(x,y,t,TN[j]+0.03,{r0:Rn,r1:(j<5?96:58)*lerp(1,0.6,clamp(lg/3)),duree:0.55,ep:j<5?3:2.4}); }
+    if(n>1) semerPlat(g,P,{n,de:1,rayonDe:(j)=>j<jVieux&&j>=20?Rn:Rn*gros(j)*pop(j)});
+    const c=clignote(t,PULS), ne=lerp(0.85,1,ease.out(prog(t,T_POINTS,T_POINTS+0.25))), [x0,y0]=ecr(0);
+    PULS.forEach((t0,i)=>anneau(x0,y0,t,t0+0.04,{r0:R_POINT,r1:i?92:118,duree:0.62,ep:3.2}));
+    point(x0,y0,Rn*gros(0)*ne*c.k,c.a); }
+  // ── filigrane final, et fondu d'ouverture
+  const dim=0.90*ease.inOut(prog(f,FDIM[0],FDIM[1])), ouv=0.6*(1-ease.out(prog(f,0,10))), voile=Math.max(dim,ouv);
+  if(voile>0.002){ g.globalAlpha=voile; g.fillStyle=FOND; g.fillRect(0,0,1920,1080); g.globalAlpha=1; }
+  titre(f); filEtCompteur(f); buse(f); chiffres(f,t,n,plein);
+  const [sx,sy]=secousse(t,T_PLEIN,12,5); $('monde').style.transform=(sx||sy)?`translate(${sx.toFixed(2)}px,${sy.toFixed(2)}px)`:'none';
+};
+</script></body></html>

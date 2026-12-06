@@ -1,0 +1,430 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:'Space Grotesk';font-weight:300 700;font-display:block;src:url('/lib/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Space Grotesk';font-weight:300 700;font-display:block;src:url('/lib/fonts/space-grotesk-latin-ext-wght-normal.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:'Inter';font-weight:100 900;font-display:block;src:url('/lib/fonts/inter-latin-wght-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-weight:100 900;font-display:block;src:url('/lib/fonts/inter-latin-ext-wght-normal.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:'JetBrains Mono';font-weight:500;font-display:block;src:url('/lib/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:700;font-display:block;src:url('/lib/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2')}
+html,body{margin:0;overflow:hidden;background:#0A0C0B}
+#c{position:absolute;left:0;top:0}
+.titre{position:absolute;left:0;top:0;font-family:'Space Grotesk',sans-serif;font-weight:700;line-height:1;letter-spacing:-.03em;color:#E8EFEA;white-space:nowrap;opacity:0;
+  text-shadow:0 0 60px rgba(10,12,11,.95),0 0 18px rgba(10,12,11,.9);-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+.titre b{color:#4ADE80;font-weight:700}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="titre" id="t0">Un terrain<b>.</b></div>
+<div class="titre" id="t1">Dix sites<b>.</b></div>
+<div class="titre" id="t2">Une seule fiche<b>.</b></div>
+<div class="titre" id="t3">Toujours la<br>dernière donnée<b>.</b></div>
+<script type="module">
+// CLIP RDV 2 — « LE PROBLÈME RÉSOLU ». 1920×1080, 30 i/s. Une seule scène, un seul fil rouge : la parcelle 97415000EY1231 (Plateau Caillou, Saint-Paul).
+// Repris (code recopié et adapté, sources non modifiées) :
+//   · v6/scenes/dix-onglets.html : la fenêtre de navigateur stylisée, les dix onglets qui s'ouvrent de plus en plus vite, le débordement de la barre, le tremblement,
+//     les pages vides, le flou de mouvement par poses d'obturateur, le découpage de la capture en tranches, le cadre vert qui glisse sur les six tuiles ;
+//   · promo/scenes/s2-sites-fiche.html + lib/s-commun.js : la photo aérienne calée et le tracé des parcelles (carte(), importée telle quelle), les dix noms autour de la
+//     parcelle reliés à son contour par un fil, le curseur et le clic, les anneaux, l'entrée de la fiche bloc par bloc (lib/m-fiche.js : captures, BLOCS, cadre()) ;
+//   · v4/scenes/couches3.html : le titre qui claque (arrive à ×1,40, se pose en 0,24 s), calé en bas à gauche (112 px).
+// Nouveau : le raccord onglets → parcelle (la fenêtre plonge dans la photo, les dix onglets se détachent et deviennent les dix noms autour de la parcelle),
+//   les noms qui convergent dans la fiche au clic, la FRAÎCHEUR (sur chaque tuile, le bouton « Source » devient une icône d'actualisation qui tourne puis une coche verte,
+//   en cascade ; puis les six sont validées ensemble), le recul final et la dernière image fixe.
+// Captures de la fiche : rdv2/overlay/data/fiche5 (valeur « Identité » repeinte, rdv2/masquer.py) ; le serveur refuse toute capture non masquée.
+//   0,0–2,5   fenêtre de navigateur vide                                   « Un terrain. » (0,5)
+//   2,5–6,5   dix onglets s'ouvrent, de plus en plus vite                  « Dix sites. » (2,5)
+//   6,6–7,9   la barre déborde, tout tremble à peine
+//   7,5–9,2   les onglets se détachent et volent autour de la parcelle ; la page devient la photo aérienne, la caméra plonge dans la fenêtre
+//   9,2–11,9  les dix noms autour de la parcelle, reliés à son contour
+//   12,0      clic sur la parcelle ; les noms convergent dans la fiche, qui entre bloc par bloc   « Une seule fiche. » (12,5)
+//   13,0–15,3 le cadre vert glisse sur les six tuiles, la caméra serre sur elles
+//   15,5–19,1 la fraîcheur : une tuile toutes les 0,55 s (actualisation → coche verte)
+//   19,2–20,3 recul vers la composition finale ; le premier titre monte d'un cran
+//   20,5      les six sources validées ensemble                            « Toujours la dernière donnée. » (20,5)
+//   → 24,0    tout se pose (vitesse nulle à la fin) ; le montage ajoute 2 s de dernière image fixe.
+import {clamp,lerp,prog,ease} from '/lib/anim.js';
+import {TERRAIN,S1,chargerCarte,carte} from '/lib/s-commun.js';
+import {contour,ancrage} from '/lib/plongee.js';
+import {fiche,chargerFiche,ecran,cadre,arrondi,BLOCS,LARG,FOND} from '/lib/m-fiche.js';
+const $=(i)=>document.getElementById(i);
+const W=1920, H=1080, DPR=+(window.DPR||1);
+document.documentElement.style.width=document.body.style.width=W+'px'; document.documentElement.style.height=document.body.style.height=H+'px';
+const cv=$('c'); cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); cv.style.width=W+'px'; cv.style.height=H+'px';
+const g=cv.getContext('2d',{willReadFrequently:true}); const tmp=document.createElement('canvas'); tmp.width=cv.width; tmp.height=cv.height; const G=tmp.getContext('2d',{willReadFrequently:true});
+const MC=document.createElement('canvas'); MC.width=1920; MC.height=1080; const M=MC.getContext('2d',{willReadFrequently:true});      // la photo aérienne, toujours peinte en 1920×1080
+window.DUR=24;
+
+// ───────────── outils de rythme (formules de la vidéo 2) ─────────────
+const ressort=(u,w=16,z=0.42)=>{ if(u<=0) return 0; w*=0.82; z=Math.min(0.93,z+0.22); const wd=w*Math.sqrt(1-z*z); return 1-Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u)); };
+const pouls=(t,t0,montee=0.1,retombee=0.4)=>{ const u=t-t0; if(u<=0) return 0; if(u<montee) return ease.smooth(u/montee); return Math.pow(clamp(1-(u-montee)/retombee),2); };
+const chute=(t,t0,duree=0.25,p=2)=>{ const u=t-t0, A=1/30; if(u<0) return 0; if(u<A) return 0.5+0.5*u/A; return Math.pow(clamp(1-(u-A)/Math.max(duree,0.2)),p); };
+const lisse5=(x)=>{ x=clamp(x); return x*x*x*(x*(x*6-15)+10); };
+// avance d'une dérive dont la vitesse v reste constante jusqu'à t1 puis s'annule en douceur à t2 (aucun arrêt sec avant la tenue finale)
+const derive=(t,t0,t1,t2,v)=>{ if(t<=t0) return 0; const a=Math.min(t,t1)-t0; if(t<=t1) return v*a; const D=t2-t1, x=prog(t,t1,t2); return v*a+v*D*(x-(x*x*x-x*x*x*x/2)); };
+
+// ───────────── la grille de temps (un temps = 0,5 s) ─────────────
+const T={UN:0.5, UN_FIN:2.3, DIX:2.5, DIX_FIN:11.8, CLIC:12.0, SEULE:12.5, CADRES:13.0, FRAIS:15.5, ENSEMBLE:20.5, FIN:24.0};
+const NOMS=['Cadastre','PLU','Géorisques','DVF','Sitadel','BODACC','Géoportail','Infogreffe','Météo-France','Mairie'];
+const INIT=NOMS.map(n=>n[0].normalize('NFD')[0]);
+// les onglets s'ouvrent de plus en plus vite : le premier SUR le temps (2,5 s), puis des écarts de 0,75 s × 0,86ⁿ → le dixième à 6,48 s
+const OUVRE=(()=>{ const o=[T.DIX]; let d=0.75; for(let i=1;i<10;i++){ o.push(o[i-1]+d); d*=0.86; } return o.map(x=>Math.round(x*1000)/1000); })();
+const T_PRESSION=[6.6,7.1];                       // la barre déborde
+const T_TREMBLE=[6.85,7.05,7.6,7.9];              // tremblement à peine visible
+const T_DET=7.5, PAS_DET=0.07, VOL=0.95;          // chaque onglet quitte la barre (0,07 s d'écart) et vole 0,95 s jusqu'à sa place autour de la parcelle
+const T_FONDU=[7.3,7.9];                          // la page de l'onglet devient la photo aérienne
+const T_PLONGE=[7.7,9.2];                         // la caméra plonge dans la fenêtre : la page couvre tout le cadre
+const Z1=2.3;
+const T_FOND_F=[7.8,8.5];                        // le cadre de la fenêtre se fond dans la photo                                     // grossissement de la fenêtre au bout de la plongée
+const T_CURSEUR=[11.35,11.92];
+const T_SERRE=[12.95,14.35], PAS_CADRE=0.2, T_BAT=14.5, T_EFFACE=[14.7,15.3];
+const PAS_FRAIS=0.55, TOUR=0.8;                   // fraîcheur : une tuile toutes les 0,55 s ; l'icône tourne 0,8 s avant la coche
+const T_RECUL=[19.2,20.3], T_MONTE=[19.85,20.3];
+
+// ───────────── la mise en page (cadre 1920×1080 de la vidéo 6) ─────────────
+const L={ winA:{x:112,y:70,w:1696,h:700}, rayon:20, rows:1, stripTop:10, rowH:60, tabH:54, toolbarH:66,
+  tabFont:24, pastD:24, padL:14, gap:10, gap2:12, closeW:10, padR:14, minTxt:30, plusW:50, addrFont:26, addrH:44, headFont:54, unit:1.15,
+  titre:{F:104, x:112, base:968} };
+const stripH=(rows)=>L.stripTop+rows*L.rowH;
+const chromeA=stripH(L.rows)+L.toolbarH;                                   // 136 : la page commence là (coordonnées de la fenêtre)
+const PAGE_C={x:L.winA.w/2, y:(chromeA+L.winA.h)/2};                       // centre de la page (848 ; 418) : il devient la parcelle
+const COL={fond:'#0A0C0B', fen:'#131916', barre:'#0E1210', outil:'#18201C', page:'#111613', bord:'#34403A', sep:'#26302B', dim:'#6B7871', txt:'#9AA69F', hi:'#E8EFEA',
+  carte:'#131916', carteBord:'#232C27', pastille:'#29332D', pastTxt:'#C4CFC8', ligne:'#222B26', bloc:'#19211D', vert:'#4ADE80'};
+const mix=(a,b,t)=>{ const p=(h)=>h[0]==='#'?[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)):h.match(/[\d.]+/g).slice(0,3).map(Number); const A=p(a),B=p(b); return `rgb(${A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(',')})`; };
+
+// ───────────── la caméra ─────────────
+// fenêtre : écran = O + Z·(local − PAGE_C). Avant la plongée, avancée lente et régulière dès l'image 0 ; pendant la plongée, le centre de la page vient sur la parcelle.
+const PARC0={x:960,y:440};                                                  // la parcelle pendant les noms (cadrage de la vidéo 2)
+const S_LAB=S1*0.92;
+const zA=(t)=>1+0.03*Math.min(t,T_PLONGE[1])/T_PLONGE[1];
+const qPlonge=(t)=>ease.inOut(prog(t,T_PLONGE[0],T_PLONGE[1]));
+const tremble=(t)=>ease.smooth(prog(t,T_TREMBLE[0],T_TREMBLE[1]))*(1-ease.smooth(prog(t,T_TREMBLE[2],T_TREMBLE[3])));
+function fenetreXf(t){ const q=qPlonge(t), za=zA(t), Z=za*Math.exp(q*Math.log(Z1/zA(T_PLONGE[1]))), tr=tremble(t);
+  const sx=tr*2.4*(Math.sin(2*Math.PI*9.7*t+0.4)*0.7+Math.sin(2*Math.PI*15.3*t+1.9)*0.3), sy=tr*1.7*(Math.sin(2*Math.PI*12.1*t+2.3)*0.7+Math.sin(2*Math.PI*7.3*t+0.8)*0.3);
+  const O0={x:L.winA.x+PAGE_C.x, y:420+(PAGE_C.y-350)*za}; return {Z, ox:lerp(O0.x,PARC0.x,q)+sx, oy:lerp(O0.y,PARC0.y,q)+sy}; }
+const versEcran=(X,x,y)=>[X.ox+X.Z*(x-PAGE_C.x), X.oy+X.Z*(y-PAGE_C.y)];
+// la fiche : trois cadrages (k = px d'écran par px CSS ; px, py = coin haut-gauche de la capture à l'écran). Les cartes vont de 14 à 385 px CSS : bord droit à 1890 px.
+const FA={k:2.0}, FC={k:2.65}, FF={k:2.4};
+FA.px=1890-385*FA.k; FA.py=20;                                              // à l'entrée : en-tête → « Potentiel »
+FC.px=1890-385*FC.k; FC.py=140-161.4*FC.k;                                  // serré sur les six tuiles (bord gauche des cartes à 907 px : rien sous le titre)
+FF.px=1890-385*FF.k; FF.py=14;                                              // la dernière image : en-tête, tuiles, boutons, « Identité » (bord gauche des cartes à 1 000 px)
+function etatFiche(t){
+  const q1=lisse5(prog(t,T_SERRE[0],T_SERRE[1])), q2=lisse5(prog(t,T_RECUL[0],T_RECUL[1]));
+  let k=Math.exp(lerp(lerp(Math.log(FA.k),Math.log(FC.k),q1),Math.log(FF.k),q2)), px=lerp(lerp(FA.px,FC.px,q1),FF.px,q2), py=lerp(lerp(FA.py,FC.py,q1),FF.py,q2);
+  // l'entrée : la fiche glisse depuis le bord droit (ressort de la vidéo 2)
+  const e=ressort(t-(T.CLIC+0.05),17,0.55); px=lerp(1935,px,clamp(e,0,1.02));
+  // dérive lente pendant les tenues (la caméra ne s'arrête qu'à la fin) : 1,5 % pendant la fraîcheur, 1 % à la fin, autour du centre des tuiles
+  const z=1+0.015*ease.smooth(prog(t,14.4,19.2))*(1-ease.smooth(prog(t,19.2,20.0)))+derive(t,20.0,20.6,23.95,0.0028);
+  const cx=px+k*200, cy=py+k*234; k*=z; px=cx-(cx-px)*z; py=cy-(cy-py)*z;
+  return {k,px,py,sc:0,doc:'F',H:0}; }
+// la photo : la parcelle au centre de la zone libre à gauche de la fiche
+function camCarte(t,X){
+  if(t<T_PLONGE[1]) return {x:TERRAIN.x,y:TERRAIN.y,cx:X.ox,cy:X.oy,s:S_LAB*X.Z/Z1};
+  const e=etatFiche(t), pxl=Math.min(e.px,1920);
+  const s=S_LAB*(1+derive(t,T_PLONGE[1],20.0,23.95,0.004)+0.06*lisse5(prog(t,T.CLIC,13.4)));
+  const cy=PARC0.y-80*lisse5(prog(t,T.CLIC+0.05,13.3))-30*lisse5(prog(t,T_RECUL[0],T_RECUL[1]));
+  return {x:TERRAIN.x,y:TERRAIN.y,cx:PARC0.x+(pxl-1920)/2,cy,s}; }
+
+// ───────────── données chargées ─────────────
+let NAT=[], LAB=[];
+const fontTab=()=>`500 ${L.tabFont}px Inter`;
+
+// ───────────── les onglets (vidéo 6) ─────────────
+const ACTIFS=NOMS.map(()=>[]); OUVRE.forEach((o,i)=>ACTIFS[i].push([o, i<9?OUVRE[i+1]:99]));
+const actif=(i,t)=>{ let a=0; for(const [s,e] of ACTIFS[i]) a=Math.max(a,ease.smooth(prog(t,s,s+0.1))*(1-ease.smooth(prog(t,e,e+0.1)))); return a; };
+function affiche(t){ let best=null; ACTIFS.forEach((iv,i)=>iv.forEach(([s])=>{ if(s<=t&&(!best||s>best.s)) best={i,s}; }));
+  if(!best) return null; let prev=null; ACTIFS.forEach((iv,i)=>iv.forEach(([s])=>{ if(s<best.s&&(!prev||s>prev.s)) prev={i,s}; })); best.p=prev?prev.i:-1; return best; }
+const croit=(i,t)=>clamp(ressort(t-OUVRE[i],20,0.72),0,1.02);
+const pression=(t)=>ease.inOut(prog(t,T_PRESSION[0],T_PRESSION[1]));
+const minW=()=>L.padL+L.pastD+L.gap+L.minTxt+L.padR;
+function disposition(t){
+  const tt=Math.min(t,T_DET-0.001), p=pression(tt), tr=tremble(t), S0=14, S1_=L.winA.w-14-L.plusW, S=S1_-S0, out=[];
+  const ids=[...Array(10).keys()].filter(i=>tt>=OUVRE[i]); const m=minW();
+  const base=(i,f)=>m+(NAT[i]-m)*Math.max(actif(i,tt),f), tot=(f)=>ids.reduce((s,i)=>s+croit(i,tt)*base(i,f),0);
+  const St=S*(1+0.14*p);
+  let f=1; if(tot(1)>St){ if(tot(0)>=St) f=0; else { let a=0,b=1; for(let k=0;k<22;k++){ const c=(a+b)/2; if(tot(c)>St) b=c; else a=c; } f=a; } }
+  const ws=ids.map(i=>croit(i,tt)*base(i,f)), T_=ws.reduce((s,w)=>s+w,0);
+  let x=S0-Math.max(0,T_-S)/2; const y=L.stripTop+(L.rowH-L.tabH);
+  ids.forEach((i,n)=>{ const w=ws[n]; const cx=x+w/2; let d=0; if(cx>L.winA.w) d=cx-L.winA.w; else if(cx<0) d=cx;
+    const q=clamp(Math.abs(d)/240), rot=Math.sign(d)*q*0.055, dy=q*9;
+    const ph=i*1.7, jx=tr*2.0*(Math.sin(2*Math.PI*11.3*t+ph)*0.7+Math.sin(2*Math.PI*17.9*t+ph*2.1)*0.3), jy=tr*1.4*Math.sin(2*Math.PI*13.1*t+ph*0.7);
+    out.push({i,x:x+jx,y:y+dy+jy,w,h:L.tabH,a:actif(i,tt),rot,alpha:clamp((tt-OUVRE[i])/0.08)}); x+=w; });
+  return {tabs:out,plus:{x,y}};
+}
+
+// ───────────── dessin : primitives (vidéo 6) ─────────────
+function rr(c,x,y,w,h,r,haut=true,bas=true){ const a=haut?r:0, b=bas?r:0; c.beginPath(); c.moveTo(x+a,y); c.lineTo(x+w-a,y); if(a) c.arcTo(x+w,y,x+w,y+a,a); c.lineTo(x+w,y+h-b); if(b) c.arcTo(x+w,y+h,x+w-b,y+h,b); c.lineTo(x+b,y+h); if(b) c.arcTo(x,y+h,x,y+h-b,b); c.lineTo(x,y+a); if(a) c.arcTo(x,y,x+a,y,a); c.closePath(); }
+function rr2(c,x,y,w,h,rh,rb){ rh=Math.min(rh,w/2,h/2); rb=Math.min(rb,w/2,h/2); c.beginPath(); c.moveTo(x+rh,y); c.lineTo(x+w-rh,y); c.arcTo(x+w,y,x+w,y+rh,rh); c.lineTo(x+w,y+h-rb); if(rb>0.01) c.arcTo(x+w,y+h,x+w-rb,y+h,rb); else c.lineTo(x+w,y+h); c.lineTo(x+rb,y+h); if(rb>0.01) c.arcTo(x,y+h,x,y+h-rb,rb); else c.lineTo(x,y+h); c.lineTo(x,y+rh); c.arcTo(x,y,x+rh,y,rh); c.closePath(); }
+// un onglet dans la barre : carte aux coins hauts arrondis, pastille neutre (initiale en mono), titre (tronqué en fondu), croix
+function onglet(c,o,{nom,init}){
+  const {x,y,w,h,a}=o; if(w<2) return; const r=Math.min(10*L.unit,w/2);
+  c.save(); c.globalAlpha*=o.alpha??1; if(o.rot){ c.translate(x+w/2,y+h/2); c.rotate(o.rot); c.translate(-(x+w/2),-(y+h/2)); }
+  const fond=mix(COL.carte,COL.outil,a);
+  if(o.ombre){ c.shadowColor='rgba(0,0,0,0.55)'; c.shadowBlur=18*DPR; c.shadowOffsetY=6*DPR; }
+  rr(c,x,y,w,h+(a>0.5?2:0),r,true,false); c.fillStyle=fond; c.fill(); c.shadowColor='transparent';
+  c.lineWidth=1.2; c.strokeStyle=mix(COL.carteBord,COL.sep,a); rr(c,x+0.6,y+0.6,w-1.2,h,r,true,false); c.stroke();
+  c.beginPath(); c.rect(x+2,y,w-4,h); c.clip();
+  const cy=y+h/2, px=x+L.padL;
+  c.fillStyle=COL.pastille; c.beginPath(); c.arc(px+L.pastD/2,cy,L.pastD/2,0,7); c.fill();
+  c.fillStyle=COL.pastTxt; c.font=`700 ${Math.round(L.pastD*0.52)}px "JetBrains Mono"`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(init,px+L.pastD/2,cy+1); const tx=px+L.pastD+L.gap;
+  const fin=x+w-L.padR-L.closeW-L.gap2, dispo=fin-tx;
+  c.textAlign='left'; c.textBaseline='middle'; c.font=fontTab(); c.fillStyle=mix(COL.txt,COL.hi,a); c.fillText(nom,tx,cy+1); const tw=c.measureText(nom).width;
+  if(tw>dispo-1){ const gr=c.createLinearGradient(fin-26*L.unit,0,fin+2,0); gr.addColorStop(0,fond.replace('rgb','rgba').replace(')',',0)')); gr.addColorStop(1,fond); c.fillStyle=gr; c.fillRect(fin-26*L.unit,y+2,w,h-4); }
+  const ca=clamp((w-minW()-4)/16); if(ca>0.01){ const xx=x+w-L.padR-L.closeW/2; c.globalAlpha*=ca; c.strokeStyle=COL.dim; c.lineWidth=1.6*L.unit; const k=L.closeW/2;
+    c.beginPath(); c.moveTo(xx-k,cy-k+1); c.lineTo(xx+k,cy+k+1); c.moveTo(xx+k,cy-k+1); c.lineTo(xx-k,cy+k+1); c.stroke(); }
+  c.restore();
+}
+function barreOutils(c,w,y,{texte=null,alphaTexte=1,caret=0}={}){
+  c.fillStyle=COL.outil; c.fillRect(0,y,w,L.toolbarH); c.fillStyle=COL.sep; c.fillRect(0,y+L.toolbarH-1,w,1);
+  const cy=y+L.toolbarH/2, u=L.unit; c.strokeStyle=COL.dim; c.lineWidth=2.2*u; c.lineCap='round'; c.lineJoin='round';
+  const chev=(x,dir)=>{ c.beginPath(); c.moveTo(x+5*u*dir,cy-8*u); c.lineTo(x-4*u*dir,cy); c.lineTo(x+5*u*dir,cy+8*u); c.stroke(); };
+  chev(30*u,1); chev(68*u,-1);
+  c.beginPath(); c.arc(106*u,cy,8*u,-0.4,Math.PI*1.45); c.stroke(); c.beginPath(); c.moveTo(106*u+8*u*Math.cos(-0.4)+4*u,cy+8*u*Math.sin(-0.4)-5*u); c.lineTo(106*u+8*u*Math.cos(-0.4),cy+8*u*Math.sin(-0.4)); c.lineTo(106*u+8*u*Math.cos(-0.4)-5*u,cy+8*u*Math.sin(-0.4)-3*u); c.stroke();
+  const ax=140*u, aw=w-ax-28*u, ah=L.addrH; rr(c,ax,cy-ah/2,aw,ah,ah/2); c.fillStyle=COL.fond; c.fill(); c.strokeStyle=COL.sep; c.lineWidth=1.2; c.stroke();
+  const tx=ax+22*u; c.font=`500 ${L.addrFont}px "JetBrains Mono"`; c.textAlign='left'; c.textBaseline='middle';
+  if(texte){ c.globalAlpha*=alphaTexte; c.fillStyle=COL.pastTxt; c.fillText(texte,tx,cy+1); c.globalAlpha/=alphaTexte||1; }
+  if(caret>0.01){ c.save(); c.globalAlpha*=caret; c.fillStyle=COL.hi; c.fillRect(tx,cy-L.addrFont*0.62,2*u,L.addrFont*1.24); c.restore(); }
+}
+function corps(c,w,h){ c.save(); c.shadowColor='rgba(0,0,0,0.6)'; c.shadowBlur=70*DPR; c.shadowOffsetY=24; rr(c,0,0,w,h,L.rayon); c.fillStyle=COL.fen; c.fill(); c.restore(); }
+function contourFen(c,w,h,couleur=COL.bord,ep=1.5){ c.strokeStyle=couleur; c.lineWidth=ep; rr(c,ep/2,ep/2,w-ep,h-ep,L.rayon); c.stroke(); }
+
+// ───────────── les pages vides des dix sites (vidéo 6) ─────────────
+const rng=(s)=>()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; };
+const PAGES=NOMS.map((n,i)=>{ const R=rng(97+i*131); const el=[]; const type=i%3;
+  el.push({k:'titre'}); el.push({k:'l',x:0,y:L.headFont*1.25,w:0.22+0.2*R(),h:12});
+  let y=L.headFont*1.25+48;
+  if(type===0){ for(let j=0;j<9;j++){ el.push({k:'l',x:0,y,w:0.36+0.24*R(),h:11}); y+=30; } el.push({k:'b',x:0.66,y:L.headFont*1.25+48,w:0.34,h:200}); }
+  else if(type===1){ el.push({k:'b',x:0,y,w:1,h:130}); y+=158; for(let c=0;c<3;c++){ el.push({k:'b',x:c*0.345,y,w:0.31,h:96}); el.push({k:'l',x:c*0.345,y:y+112,w:0.2+0.08*R(),h:11}); el.push({k:'l',x:c*0.345,y:y+138,w:0.14+0.1*R(),h:11}); } }
+  else { for(let j=0;j<6;j++){ el.push({k:'b',x:0,y,w:0.05,h:54}); el.push({k:'l',x:0.075,y:y+8,w:0.3+0.3*R(),h:12}); el.push({k:'l',x:0.075,y:y+34,w:0.18+0.2*R(),h:10}); y+=78; } }
+  return el; });
+function page(c,i,x0,y0,pw,ph,q,alpha=1){
+  if(i<0||alpha<=0.003) return; const pad=44*L.unit, uw=pw-2*pad, u=L.unit; c.save(); c.beginPath(); c.rect(x0,y0,pw,ph); c.clip(); c.globalAlpha*=alpha;
+  PAGES[i].forEach((e,n)=>{ const a=clamp((q-0.04*n)/0.22); if(a<=0.003) return; const dy=(1-ease.out(a))*8*u; c.globalAlpha=alpha*a;
+    if(e.k==='titre'){ c.font=`600 ${L.headFont}px Inter`; c.fillStyle=COL.txt; c.textAlign='left'; c.textBaseline='alphabetic'; c.fillText(NOMS[i],x0+pad,y0+pad+L.headFont*0.86+dy); return; }
+    const yy=y0+pad+e.y*u+dy; if(yy>y0+ph) return; c.fillStyle=e.k==='l'?COL.ligne:COL.bloc; rr(c,x0+pad+e.x*uw,yy,e.w*uw,e.h*u,e.k==='l'?e.h*u/2:8*u); c.fill(); });
+  c.restore();
+}
+
+// ───────────── la fenêtre du navigateur (coordonnées locales) ; la photo apparaît dans sa page ─────────────
+const det=(i)=>T_DET+PAS_DET*i;                                    // l'onglet i quitte la barre
+function fenetre(c,t,X){
+  const w=L.winA.w, h=L.winA.h, sh=stripH(L.rows);
+  corps(c,w,h); c.save(); rr(c,0,0,w,h,L.rayon); c.clip();
+  c.fillStyle=COL.barre; c.fillRect(0,0,w,sh);
+  const af=affiche(t); let texte=null, aTexte=1;
+  if(af){ texte=NOMS[af.i]; aTexte=ease.smooth(prog(t,af.s+0.02,af.s+0.1)); }
+  const caret=t<OUVRE[0]?0.5+0.5*Math.cos(2*Math.PI*t/1.0):0;
+  barreOutils(c,w,sh,{texte,alphaTexte:aTexte,caret:caret>0.5?ease.smooth((caret-0.5)*2):0});
+  const py=sh+L.toolbarH, ph=h-py; c.fillStyle=COL.page; c.fillRect(0,py,w,ph);
+  if(af){ const q=prog(t,af.s+0.03,af.s+0.75), sortie=ease.smooth(prog(t,af.s,af.s+0.06)), entree=ease.smooth(prog(t,af.s+0.03,af.s+0.1));
+    if(af.p>=0&&sortie<1) page(c,af.p,0,py,w,ph,1,1-sortie); page(c,af.i,0,py,w,ph,q,entree);
+    const ch=prog(t,af.s,af.s+0.42); if(ch<1){ c.globalAlpha=1-ease.in(prog(ch,0.75,1)); c.fillStyle=COL.dim; c.fillRect(0,py,w*ease.out(ch),3*L.unit); c.globalAlpha=1; } }
+  // la photo aérienne, dans la page (elle est peinte à l'échelle de l'écran : la page est une fenêtre ouverte sur elle)
+  const aM=ease.smooth(prog(t,T_FONDU[0],T_FONDU[1]));
+  if(aM>0.003){ c.save(); c.beginPath(); c.rect(0,py,w,ph); c.clip(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=aM; c.drawImage(MC,0,0,1920,1080); c.restore(); }
+  c.restore(); contourFen(c,w,h);
+  // la fenêtre se fond dans la photo : le cadre, la barre et le fond autour deviennent la même photo que celle de la page (même caméra : aucun raccord visible) ;
+  // les onglets encore dans la barre restent nets par-dessus jusqu'à leur envol
+  const aF=ease.inOut(prog(t,T_FOND_F[0],T_FOND_F[1])); if(aF>0.003){ c.save(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=aF; c.drawImage(MC,0,0,1920,1080); c.restore(); }
+  const D=disposition(t); const tabs=D.tabs.filter(o=>t<det(o.i)).sort((a,b)=>a.a-b.a);
+  for(const o of tabs) onglet(c,{...o,ombre:pression(Math.min(t,T_DET))>0.02},{nom:NOMS[o.i],init:INIT[o.i]});
+  const P=D.plus, u=L.unit, s=L.tabH*0.62, aP=1-ease.smooth(prog(t,T_DET,T_DET+0.3)); if(aP>0.003){ c.save(); c.globalAlpha*=aP; c.strokeStyle=COL.dim; c.lineWidth=2*u; const x=P.x+L.plusW/2, y=P.y+L.tabH/2; c.beginPath(); c.moveTo(x-s*0.32,y); c.lineTo(x+s*0.32,y); c.moveTo(x,y-s*0.32); c.lineTo(x,y+s*0.32); c.stroke(); c.restore(); }
+}
+
+// ───────────── les dix noms autour de la parcelle (places de la vidéo 2 ; les cinq premiers onglets à gauche, les cinq suivants à droite) ─────────────
+const PLACES=[['g',790,205],['g',735,325],['g',715,445],['g',735,565],['g',790,685],['d',1130,205],['d',1185,325],['d',1205,445],['d',1185,565],['d',1130,685]];
+const LH=68, LF=32, LPAST=34, LPADL=16, LGAP=12, LPADR=22;          // l'étiquette posée : 68 px de haut, nom en Inter 32 px
+// une puce, de l'onglet (m = 0) à l'étiquette posée (m = 1) : rectangle (x, y, w, h), coins bas qui s'arrondissent, croix qui s'efface
+function puce(c,{x,y,w,h,m,a=0,alpha=1,nom,init,rot=0,vif=0}){
+  if(w<2||alpha<=0.003) return; const u=h/lerp(L.tabH,LH,m);                 // u : échelle des mesures (1 = taille nominale de l'état courant)
+  const font=lerp(L.tabFont,LF,m)*u, past=lerp(L.pastD,LPAST,m)*u, padL=lerp(L.padL,LPADL,m)*u, gap=lerp(L.gap,LGAP,m)*u, rh=lerp(10*L.unit,12,m)*u, rb=lerp(0,12,m)*u;
+  c.save(); c.globalAlpha*=alpha; if(rot){ c.translate(x+w/2,y+h/2); c.rotate(rot); c.translate(-(x+w/2),-(y+h/2)); }
+  const fond=mix(mix(COL.carte,COL.outil,a),'#0D110F',m);
+  c.shadowColor=`rgba(0,0,0,${0.55*(1-m)+0.45*m})`; c.shadowBlur=18*DPR*u; c.shadowOffsetY=6*DPR*u;
+  rr2(c,x,y,w,h,rh,rb); c.fillStyle=fond; c.fill(); c.shadowColor='transparent';
+  const v=Math.min(1,vif); c.lineWidth=lerp(1.2,2,m); c.strokeStyle=mix(mix(COL.carteBord,'#46544C',m),'#4ADE80',v); rr2(c,x+0.6,y+0.6,w-1.2,h-1.2,rh,rb); c.stroke();
+  c.beginPath(); c.rect(x+2,y,w-4,h); c.clip();
+  const cy=y+h/2, px=x+padL;
+  c.fillStyle=COL.pastille; c.beginPath(); c.arc(px+past/2,cy,past/2,0,7); c.fill();
+  c.fillStyle=COL.pastTxt; c.font=`700 ${(past*0.52).toFixed(2)}px "JetBrains Mono"`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(init,px+past/2,cy+1*u);
+  const tx=px+past+gap; c.textAlign='left'; c.font=`500 ${font.toFixed(2)}px Inter`; c.fillStyle=mix(mix(COL.txt,COL.hi,a),COL.hi,m); c.fillText(nom,tx,cy+1*u);
+  const closeW=L.closeW*u*(1-m), fin=x+w-lerp(L.padR,LPADR,m)*u-closeW-(1-m)*L.gap2*u, tw=c.measureText(nom).width;
+  if(tw>fin-tx+1.5){ const gr=c.createLinearGradient(fin-26*u,0,fin+2,0); gr.addColorStop(0,fond.replace('rgb','rgba').replace(')',',0)')); gr.addColorStop(1,fond); c.fillStyle=gr; c.fillRect(fin-26*u,y+2,w,h-4); }
+  const ca=(1-ease.smooth(clamp(m*3)))*clamp((w-minW()*u-4)/16); if(ca>0.01){ const xx=x+w-L.padR*u-L.closeW*u/2; c.globalAlpha*=ca; c.strokeStyle=COL.dim; c.lineWidth=1.6*L.unit*u; const k=L.closeW*u/2;
+    c.beginPath(); c.moveTo(xx-k,cy-k+1); c.lineTo(xx+k,cy+k+1); c.moveTo(xx+k,cy-k+1); c.lineTo(xx-k,cy+k+1); c.stroke(); }
+  c.restore();
+}
+// la place de l'étiquette i (rectangle d'écran), avec une flottaison à peine visible une fois posée
+function place(i,t){ const [cote,ax0,ay0]=PLACES[i], w=LAB[i], fl=ease.smooth(prog(t,det(i)+VOL,det(i)+VOL+0.5));
+  const ax=ax0+3*fl*Math.sin(2*Math.PI*(0.55*t+i*0.37)), ay=ay0+3*fl*Math.cos(2*Math.PI*(0.47*t+i*0.61));
+  return {x:cote==='g'?ax-w:ax, y:ay-LH/2, w, h:LH, ax, ay, cote}; }
+const T_CONV=(i)=>T.CLIC+0.06+0.028*i, CONV=0.42;                    // au clic, chaque nom file dans la fiche
+function noms(c,t,cam){
+  if(t<T_DET) return;
+  const X0=(i)=>fenetreXf(det(i)), Dg=disposition(T_DET-0.001), poly=contour(cam,TERRAIN.id), ef=etatFiche(t);
+  // les fils d'abord (sous les étiquettes)
+  c.save(); c.lineCap='round';
+  for(let i=0;i<10;i++){ const tl=det(i)+VOL, a=ease.out(prog(t,tl-0.05,tl+0.3))*(1-ease.smooth(prog(t,T_CONV(i)-0.02,T_CONV(i)+0.14))); if(a<=0.003) continue;
+    const P=place(i,t), x=P.ax, y=P.ay, Q=ancrage(poly,x,y); if(!Q) continue; const gq=ease.out(prog(t,tl-0.05,tl+0.3)), ex=lerp(x,Q[0],gq), ey=lerp(y,Q[1],gq);
+    c.globalAlpha=a; c.strokeStyle='rgba(10,12,11,0.6)'; c.lineWidth=7; c.beginPath(); c.moveTo(x,y); c.lineTo(ex,ey); c.stroke();
+    c.strokeStyle='rgb(221,231,224)'; c.lineWidth=3; c.beginPath(); c.moveTo(x,y); c.lineTo(ex,ey); c.stroke();
+    if(gq>0.98){ c.fillStyle='rgba(10,12,11,0.65)'; c.beginPath(); c.arc(Q[0],Q[1],10,0,7); c.fill(); c.fillStyle='#EFFFF5'; c.beginPath(); c.arc(Q[0],Q[1],6.5,0,7); c.fill(); } }
+  c.restore();
+  // les étiquettes : en vol (onglet → étiquette), posées, puis aspirées dans la fiche
+  Dg.tabs.forEach(o=>{ const i=o.i, td=det(i); if(t<td) return; const u=prog(t,td,td+VOL), P=place(i,t);
+    let cx,cy,w,h,m,rot=0,alpha=1,a=o.a*(1-u);
+    if(u<1){ const X=X0(i), [sx,sy]=versEcran(X,o.x+o.w/2,o.y+o.h/2), e=ease.inOut(u), sd=P.cote==='g'?-1:1;
+      const ex=P.x+P.w/2, ey=P.y+P.h/2, kx=lerp(sx,ex,0.5)+sd*140, ky=Math.min(sy,ey)-40;     // un arc : l'onglet se soulève, s'écarte vers son côté, puis se pose
+      cx=(1-e)*(1-e)*sx+2*(1-e)*e*kx+e*e*ex; cy=(1-e)*(1-e)*sy+2*(1-e)*e*ky+e*e*ey;
+      const s0=X.Z, lift=1+0.18*Math.sin(Math.PI*clamp(u/0.5));
+      w=lerp(o.w*s0,P.w,ease.inOut(u))*lift; h=lerp(o.h*s0,LH,ease.inOut(u))*lift; m=ease.inOut(clamp((u-0.1)/0.8)); rot=lerp(o.rot,0,e)+sd*0.06*Math.sin(Math.PI*u); }
+    else { cx=P.x+P.w/2; cy=P.y+P.h/2; w=P.w; h=P.h; m=1; }
+    const tc=T_CONV(i), v=prog(t,tc,tc+CONV);
+    if(v>0){ if(v>=1) return; const e=ease.in(v), tx=ef.px+ef.k*125, ty=ef.py+ef.k*72, sd=P.cote==='g'?-1:1;     // la cible : l'identifiant de la parcelle, en tête de la fiche
+      const kx=lerp(cx,tx,0.5), ky=Math.min(cy,ty)-60-30*sd;
+      const nx=(1-e)*(1-e)*cx+2*(1-e)*e*kx+e*e*tx, ny=(1-e)*(1-e)*cy+2*(1-e)*e*ky+e*e*ty, s=lerp(1,0.15,e);
+      cx=nx; cy=ny; w*=s; h*=s; alpha=1-ease.smooth(prog(v,0.45,0.95)); }
+    puce(c,{x:cx-w/2,y:cy-h/2,w,h,m,a,alpha,nom:NOMS[i],init:INIT[i],rot,vif:pouls(t,td+VOL-0.04,0.08,0.4)*0.8}); });
+}
+
+// ───────────── la fiche (captures réelles, 5 px par px CSS, découpées en tranches) ─────────────
+const HDOC_F=1544, TRANCHE=386; let TR=[];
+async function trancher(){ const J=fiche.jeux[5]; TR=[]; for(let y=0;y<HDOC_F;y+=TRANCHE){ const h=Math.min(TRANCHE,HDOC_F-y); TR.push({y,h,bm:await createImageBitmap(J.F,0,y*5,LARG*5,h*5)}); } }
+function copier(c,sx,sy,sw,sh,dx,dy,dw,dh){ const ky=dh/sh; for(const T of TR){ const a=Math.max(sy,T.y), z=Math.min(sy+sh,T.y+T.h); if(z<=a) continue;
+  c.drawImage(T.bm,sx*5,(a-T.y)*5,sw*5,(z-a)*5,dx,dy+(a-sy)*ky,dw,(z-a)*ky); } }
+function panneau(c,e,avance=null){
+  const {k,px,py}=e; if(px>=1925) return; c.save(); c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
+  const gr=c.createLinearGradient(px-110,0,px,0); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.6)'); c.fillStyle=gr; c.fillRect(px-110,0,110,H);
+  c.fillStyle=FOND; c.fillRect(px,0,W-px+4,H); c.beginPath(); c.rect(px,0,W-px+4,H); c.clip();
+  if(!avance){ const a=clamp(-py/k,0,HDOC_F), z=clamp((H-py)/k,0,HDOC_F); if(z>a) copier(c,0,a,LARG,z-a,px,py+k*a,k*LARG,k*(z-a)); }
+  else BLOCS.forEach((b,i)=>{ const q=clamp(avance(i)); if(q<=0.003) return; c.globalAlpha=Math.min(1,q*1.6); const dx=(1-q)*150, s=lerp(0.9,1,q);
+    const x=px+k*b[0]+dx, y=py+k*b[1], w=k*b[2], h=k*b[3]; copier(c,b[0],b[1],b[2],b[3],x+w*(1-s)/2,y+h*(1-s)/2,w*s,h*s); });
+  c.restore(); c.fillStyle='#212A25'; c.fillRect(px-1,0,2,H);
+}
+const vert=(c,R,o)=>cadre(c,R,{...o,lueur:(o.lueur??26)*DPR});
+// le cadre vert glisse de tuile en tuile (vidéo 6) ; celles qu'il a quittées restent marquées ; toutes battent, puis s'effacent
+function cadresTuiles(c,e,t){
+  if(t<T.CADRES||t>T_EFFACE[1]) return;
+  const tous=pouls(t,T_BAT,0.1,0.45), part=1-ease.inOut(prog(t,T_EFFACE[0],T_EFFACE[1]));
+  fiche.ind.forEach((r,i)=>{ const a=T.CADRES+(i+1)*PAS_CADRE; if(t>=a&&part>0) vert(c,ecran(e,r),{alpha:(0.55+0.45*tous)*part,ep:2.6+2*tous,lueur:10+20*tous,rayon:e.k*8.5,plein:0.07*tous,gonfle:1+2*tous}); });
+  const i=Math.floor((t-T.CADRES)/PAS_CADRE); if(i<6&&part>0){ const t0=T.CADRES+i*PAS_CADRE; let Rr=ecran(e,fiche.ind[i]); const q=ease.inOut(prog(t,t0,t0+0.13));
+    if(i>0&&q<1){ const A=ecran(e,fiche.ind[i-1]); Rr=Rr.map((v,n)=>lerp(A[n],v,q)); } const coup=pouls(t,t0+0.05,0.1,0.25), nait=i>0?1:clamp((t-t0)/0.1);
+    vert(c,Rr,{alpha:nait,ep:4.5+1.5*coup,lueur:24+12*coup,rayon:e.k*8.5,plein:0.05*coup,gonfle:3+2*coup}); }
+}
+// ───── NOUVEAU : la fraîcheur. Sur chaque tuile, le bouton « Source » (rond « i » de la capture) devient une icône d'actualisation qui tourne,
+// une lueur balaie la tuile, puis une coche verte se pose ; la tuile garde un liseré vert. Aucun texte, aucun chiffre ajouté.
+const SOURCES=['Source : Surface','Source : Zone','Source : Pente','Source : Exposition','Source : Risques','Source : SDP restante'];
+let BTN=[];
+const tF=(i)=>T.FRAIS+i*PAS_FRAIS, tCoche=(i)=>tF(i)+TOUR;
+function fraicheur(c,e,t){
+  if(t<T.FRAIS) return; const k=e.k, ens=pouls(t,T.ENSEMBLE,0.1,0.5);
+  fiche.ind.forEach((r,i)=>{ const t0=tF(i), tc=tCoche(i); if(t<t0) return; const R=ecran(e,r), b=BTN[i], bx=e.px+k*(b[0]+b[2]/2), by=e.py+k*(b[1]+b[3]/2), rb=7.2*k;
+    // 1. la tuile : un balayage clair pendant que la source se met à jour
+    if(t<tc+0.2){ const u=prog(t,t0+0.08,tc); c.save(); arrondi(c,R[0]+1.2*k,R[1]+1.2*k,R[2]-2.4*k,R[3]-2.4*k,k*7.5); c.clip();
+      const voile=0.55*ease.smooth(prog(t,t0,t0+0.15))*(1-ease.smooth(prog(t,tc-0.04,tc+0.16))); if(voile>0.003){ c.fillStyle=`rgba(20,26,23,${voile.toFixed(4)})`; c.fillRect(R[0],R[1],R[2],R[3]); }   // le contenu s'atténue pendant la mise à jour, puis revient
+      const bw=R[2]*0.45, x=lerp(R[0]-bw,R[0]+R[2],ease.inOut(u));
+      const gr=c.createLinearGradient(x,0,x+bw,0); const a=0.15*Math.sin(Math.PI*u); gr.addColorStop(0,'rgba(74,222,128,0)'); gr.addColorStop(0.5,`rgba(74,222,128,${a.toFixed(4)})`); gr.addColorStop(1,'rgba(74,222,128,0)');
+      c.fillStyle=gr; c.fillRect(R[0],R[1],R[2],R[3]); c.restore(); }
+    // 2. le liseré : léger pendant la mise à jour, un éclat à la coche, puis il reste ; toutes ensemble à la fin
+    const flash=pouls(t,tc,0.08,0.5), att=ease.smooth(prog(t,t0,t0+0.2));
+    const repos=t<tc?0.3*att:0.42; vert(c,R,{alpha:Math.min(1,repos+0.58*flash+0.5*ens),ep:2+2.6*flash+2.2*ens,lueur:6+22*flash+22*ens,rayon:k*8.5,plein:0.05*flash+0.06*ens,gonfle:1.5*flash+2*ens});
+    // 3. le bouton « Source » : recouvert (fond de la tuile), puis l'icône qui tourne, puis la coche
+    const nait=ease.out(prog(t,t0,t0+0.14));
+    c.save(); c.translate(bx,by);
+    if(t<tc){ const s=lerp(0.6,1,nait); c.scale(s,s); c.globalAlpha=nait;
+      c.fillStyle='rgb(20,26,23)'; c.beginPath(); c.arc(0,0,rb,0,7); c.fill();
+      const th=2*Math.PI*1.75*ease.inOut(prog(t,t0,tc))-Math.PI/2, ra=4.6*k, lw=1.45*k, sw=Math.PI*1.5;
+      c.strokeStyle='#4ADE80'; c.lineWidth=lw; c.lineCap='round'; c.beginPath(); c.arc(0,0,ra,th,th+sw); c.stroke();
+      const ex=Math.cos(th+sw)*ra, ey=Math.sin(th+sw)*ra, tx=-Math.sin(th+sw), ty=Math.cos(th+sw), nx=Math.cos(th+sw), ny=Math.sin(th+sw), ah=2.3*k;     // la pointe de la flèche
+      c.fillStyle='#4ADE80'; c.beginPath(); c.moveTo(ex+tx*ah*1.1,ey+ty*ah*1.1); c.lineTo(ex+nx*ah*0.95-tx*ah*0.25,ey+ny*ah*0.95-ty*ah*0.25); c.lineTo(ex-nx*ah*0.95-tx*ah*0.25,ey-ny*ah*0.95-ty*ah*0.25); c.closePath(); c.fill(); }
+    else { const p=ressort(t-tc,22,0.5), s=(0.55+0.45*p)*(1+0.22*pouls(t,tc,0.06,0.3)+0.14*ens);
+      c.fillStyle='rgb(20,26,23)'; c.beginPath(); c.arc(0,0,rb,0,7); c.fill();
+      c.scale(s,s); c.fillStyle='#4ADE80'; c.beginPath(); c.arc(0,0,rb*0.97,0,7); c.fill();
+      const d=ease.out(prog(t,tc+0.03,tc+0.2)), P=[[-3.1*k,0.1*k],[-0.9*k,2.5*k],[3.3*k,-2.3*k]], L1=Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]), L2=Math.hypot(P[2][0]-P[1][0],P[2][1]-P[1][1]);
+      c.strokeStyle='#0A0C0B'; c.lineWidth=1.75*k; c.lineCap='round'; c.lineJoin='round'; c.setLineDash([L1+L2,L1+L2+10]); c.lineDashOffset=(L1+L2)*(1-d);
+      c.beginPath(); c.moveTo(...P[0]); c.lineTo(...P[1]); c.lineTo(...P[2]); c.stroke(); c.setLineDash([]); }
+    c.restore();
+    // 4. un anneau fin part de la coche
+    const q=prog(t,tc,tc+0.45); if(t>tc&&q<1){ c.save(); c.globalAlpha=Math.pow(1-q,1.4)*0.9; c.strokeStyle='#4ADE80'; c.lineWidth=lerp(2.6,1,ease.out(q)); c.beginPath(); c.arc(bx,by,lerp(rb,rb*3.2,ease.out(q)),0,7); c.stroke(); c.restore(); }
+  });
+}
+// le curseur de la vidéo 2
+const CURSEUR=new Path2D('M3 2 L3 50 L15 39 L24 60 L33 56 L24 36 L41 36 Z');
+function anneau(c,x,y,t,t0,{r0=14,r1=90,duree=0.6,ep=3,ep1=1.2}={}){ const q=prog(t,t0,t0+duree); if(t<t0||q>=1) return; const e=ease.out(q);
+  c.save(); c.globalAlpha=Math.pow(1-q,1.4); c.strokeStyle=COL.vert; c.lineWidth=lerp(ep,ep1,e); c.beginPath(); c.arc(x,y,lerp(r0,r1,e),0,7); c.stroke(); c.restore(); }
+
+// ───────────── la scène à l'instant t (une pose de l'obturateur) ─────────────
+function scene(c,t){
+  c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.filter='none'; c.shadowColor='transparent';
+  c.fillStyle=COL.fond; c.fillRect(0,0,W,H);
+  const X=fenetreXf(t), cam=camCarte(t,X), apresClic=t>=T.CLIC;
+  // la photo aérienne (carte() de la vidéo 2) : peinte dès que la page de l'onglet commence à la montrer
+  const clic=chute(t,T.CLIC,0.5);
+  if(t>=T_FONDU[0]){ carte(M,cam,{assombrir:0.26,plein:0.10+0.16*clic,trait:3}); }
+  if(t<T_PLONGE[1]){
+    c.save(); c.translate(X.ox,X.oy); c.scale(X.Z,X.Z); c.translate(-PAGE_C.x,-PAGE_C.y); fenetre(c,t,X); c.restore();
+  } else {
+    c.drawImage(MC,0,0,1920,1080);
+  }
+  // voile sous les titres (bas et gauche de la photo), qui monte avec la photo
+  if(t>=T_FONDU[0]){ const a=t<T_PLONGE[1]?ease.smooth(prog(t,8.2,T_PLONGE[1])):1;
+    if(a>0.003){ c.save(); c.globalAlpha=a; let gr=c.createLinearGradient(0,H,0,H*0.42); gr.addColorStop(0,'rgba(10,12,11,0.93)'); gr.addColorStop(0.42,'rgba(10,12,11,0.6)'); gr.addColorStop(1,'rgba(10,12,11,0)'); c.fillStyle=gr; c.fillRect(0,0,W,H);
+      gr=c.createLinearGradient(0,0,W*0.4,0); gr.addColorStop(0,'rgba(10,12,11,0.4)'); gr.addColorStop(1,'rgba(10,12,11,0)'); c.fillStyle=gr; c.fillRect(0,0,W,H);
+      c.font='400 18px Inter'; c.fillStyle='rgba(154,166,159,0.9)'; c.textBaseline='top'; c.textAlign='left'; c.fillText('Photos aériennes : IGN',24,20); c.restore(); } }
+  // le clic : deux anneaux à plat sur la parcelle
+  const poly=contour(cam,TERRAIN.id); let pcx=0,pcy=0; for(const p of poly){pcx+=p[0];pcy+=p[1];} pcx/=poly.length||1; pcy/=poly.length||1;
+  anneau(c,pcx,pcy,t,T.CLIC,{r0:20,r1:380,duree:0.6,ep:4,ep1:1.5}); anneau(c,pcx,pcy,t,T.CLIC+0.13,{r0:20,r1:220,duree:0.45,ep:3});
+  // la fiche
+  let e=null;
+  if(apresClic){ e=etatFiche(t); if(t<T.CLIC+0.75) panneau(c,e,(i)=>ease.out5(prog(t,T.CLIC+0.13+i*0.03,T.CLIC+0.33+i*0.03))); else panneau(c,e);
+    if(e.px<1925){ c.save(); c.beginPath(); c.rect(e.px,0,W-e.px,H); c.clip(); cadresTuiles(c,e,t); fraicheur(c,e,t); c.restore(); } }
+  // les onglets en vol, les noms autour de la parcelle, puis leur course vers la fiche
+  noms(c,t,cam);
+  // le curseur : il arrive sur la parcelle et clique
+  const ac=ease.out(prog(t,T_CURSEUR[0],T_CURSEUR[0]+0.1))*(1-ease.out(prog(t,T.CLIC+0.3,T.CLIC+0.5)));
+  if(ac>0.003){ const ar=ease.inOut(prog(t,T_CURSEUR[0],T_CURSEUR[1])), mx=lerp(1500,pcx+6,ar), my=lerp(930,pcy+10,ar)-Math.sin(Math.PI*ar)*60, ap=1-0.2*Math.sin(Math.PI*prog(t,T.CLIC-0.06,T.CLIC+0.16));
+    c.save(); c.globalAlpha=ac; c.translate(mx-3.8,my-2.5); c.scale(1.25*ap,1.25*ap); c.translate(-3,-2); c.shadowColor='rgba(0,0,0,0.7)'; c.shadowBlur=12*DPR; c.shadowOffsetY=6*DPR;
+      c.fillStyle='#fff'; c.fill(CURSEUR); c.shadowColor='transparent'; c.strokeStyle='#0A0C0B'; c.lineWidth=3; c.lineJoin='round'; c.stroke(CURSEUR); c.restore(); }
+}
+
+// ───────────── flou de mouvement : moyenne de plusieurs poses de l'obturateur ─────────────
+const OBT=0.5/30;
+const POSES=(t)=>t<OUVRE[0]-0.05?1:t<T_DET-0.05?3:t<9.3?6:t<T.CLIC-0.05?1:t<12.9?8:t<T_EFFACE[0]?5:t<T_RECUL[0]-0.05?3:t<20.45?6:1;
+function filmer(t){
+  const K=window.KFORCE||POSES(t); if(K===1){ scene(g,t); return; }
+  g.setTransform(1,0,0,1,0,0);
+  for(let j=0;j<K;j++){ scene(G,t-OBT*(j/(K-1))+OBT/2); G.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1/(j+1); g.drawImage(tmp,0,0); }
+  g.globalAlpha=1;
+}
+
+// ───────────── les titres (style des vidéos 2 et 4 : ils claquent depuis leur coin bas-gauche) ─────────────
+const TITRES=[[$('t0'),T.UN,T.UN_FIN],[$('t1'),T.DIX,T.DIX_FIN],[$('t2'),T.SEULE,null],[$('t3'),T.ENSEMBLE,null]];
+const MONTEE=-(L.titre.F*2+20);                                     // le premier titre monte de deux lignes (et 20 px) pour laisser place au second
+function claque(el,t,t0,sortie,dy=0){
+  const u=t-t0; let a=u<0?0:clamp(u/0.07); const s=u<0?1.4:1+0.40*(1-ease.outExpo(clamp(u/0.24)));
+  let tx=0; if(sortie!==null&&t>=sortie){ const q=prog(t,sortie,sortie+0.18); a*=1-q; tx=-40*ease.in(q); }
+  el.style.opacity=a; el.style.transform=`translate(${el._x+tx}px,${el._y+dy}px) scale(${s})`; }
+function placerTitres(){
+  const F=L.titre.F; const m=document.createElement('canvas').getContext('2d'); m.font=`700 ${F}px "Space Grotesk"`;
+  const mt=m.measureText('H'), asc=mt.fontBoundingBoxAscent, desc=mt.fontBoundingBoxDescent; const base=(F-(asc+desc))/2+asc;
+  for(const [el] of TITRES){ el.style.fontSize=F+'px'; const n=el.innerHTML.includes('<br>')?2:1;
+    el._x=L.titre.x; el._y=L.titre.base-base-(n-1)*F; el.style.transformOrigin=`0px ${base+(n-1)*F}px`; }
+  return TITRES.map(([el])=>Math.round(el.getBoundingClientRect().width));
+}
+
+window.pret=(async()=>{
+  await Promise.all(['700 100px "Space Grotesk"','500 30px Inter','600 40px Inter','400 20px Inter','500 30px "JetBrains Mono"','700 30px "JetBrains Mono"'].map(f=>document.fonts.load(f)));
+  await document.fonts.ready;
+  await Promise.all([chargerCarte(),chargerFiche()]); await trancher();
+  const meta=await fetch('/data/fiche5/fiche-fermee.json').then(r=>r.json()); BTN=SOURCES.map(n=>meta.elements.find(x=>x.t===n).r);
+  for(const c of [g,G]){ c.setTransform(1,0,0,1,0,0); for(const T of TR) c.drawImage(T.bm,0,0,LARG*5,T.h*5,0,0,200,200); c.clearRect(0,0,cv.width,cv.height); }
+  g.font=fontTab(); NAT=NOMS.map(n=>L.padL+L.pastD+L.gap+g.measureText(n).width+L.gap2+L.closeW+L.padR);
+  g.font=`500 ${LF}px Inter`; LAB=NOMS.map(n=>LPADL+LPAST+LGAP+g.measureText(n).width+LPADR);
+  const larg=placerTitres();
+  console.log(`[rdv2] onglets ouverts à ${OUVRE.join(', ')} s ; largeurs des titres ${larg.join(', ')} ; étiquettes ${LAB.map(Math.round).join(', ')} ; fiche A ${FA.px.toFixed(0)}/${FA.py.toFixed(0)} C ${FC.px.toFixed(0)}/${FC.py.toFixed(0)} F ${FF.px.toFixed(0)}/${FF.py.toFixed(0)}`);
+})();
+
+window.render=(t)=>{
+  filmer(t);
+  for(let n=0;n<4&&g.getImageData(1,1,1,1).data[3]<255;n++){ console.log('[rdv2] image refaite à t = '+t.toFixed(3)); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height); filmer(t); }
+  const monte=MONTEE*ease.inOut(prog(t,T_MONTE[0],T_MONTE[1]));
+  TITRES.forEach(([el,t0,so],i)=>claque(el,t,t0,so,i===2?monte:0));
+};
+</script></body></html>

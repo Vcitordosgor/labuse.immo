@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/lib/base.css"></head><body>
+<script type="module">
+window.DUR=1/30; window.pret=(async()=>{ await document.fonts.load('700 100px "Space Grotesk"'); await document.fonts.ready;
+const m=document.createElement('canvas').getContext('2d');
+for(const F of [96,104,112,126]){ m.font=`700 ${F}px "Space Grotesk"`; m.letterSpacing=(-0.03*F)+'px';
+  const r=['Un terrain.','Dix sites.','Une seule fiche.','Toujours la','dernière donnée.','Toujours la dernière donnée.'].map(s=>s+'='+Math.round(m.measureText(s).width));
+  const t=m.measureText('H'); console.log('[rdv2] F'+F+' cap '+t.actualBoundingBoxAscent.toFixed(1)+' '+r.join(' | ')); }
+})(); window.render=()=>{};
+</script></body></html>
